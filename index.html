@@ -56,6 +56,16 @@
   .src[aria-pressed="true"]{color:var(--text);border-color:#3d424b;background:#1f2228}
 
   .albumbar{display:flex;justify-content:flex-end;gap:16px;padding:8px var(--pad) 0}
+  .addbox{display:none;gap:8px;padding:10px var(--pad)}
+  .addbox.on{display:flex}
+  .addbox input{
+    flex:1;min-width:0;background:var(--panel);border:1px solid var(--line);color:var(--text);
+    font:inherit;font-size:14px;padding:11px 12px;border-radius:9px;
+  }
+  .addbox input::placeholder{color:var(--dim)}
+  .addgo{background:var(--accent);border:0;color:#10231a;font:inherit;font-size:14px;font-weight:650;
+    padding:11px 18px;border-radius:9px;cursor:pointer}
+  .addx{background:none;border:0;color:var(--dim);font-size:22px;line-height:1;cursor:pointer;padding:0 4px}
   .collapse{background:none;border:0;color:var(--dim);font:inherit;font-size:13px;cursor:pointer;padding:4px 0;text-decoration:underline}
   .album{border-top:1px solid var(--line)}
   .album:first-child{border-top:0}
@@ -135,6 +145,11 @@
 <div class="sourcebar" id="sources"></div>
 
 <div class="albumbar"><button class="collapse" id="addFolder">Add a Drive folder</button><button class="collapse" id="collapseAll">Collapse all</button></div>
+<div class="addbox" id="addBox">
+  <input id="addLink" type="url" inputmode="url" autocomplete="off" placeholder="Paste the Google Drive folder link">
+  <button class="addgo" id="addGo">Add</button>
+  <button class="addx" id="addCancel" aria-label="Cancel">&times;</button>
+</div>
 <div id="albums"></div>
 <div id="empty" class="empty" style="display:none"></div>
 
@@ -494,11 +509,19 @@ async function finishPendingFolder(){
   }
 }
 
-$('addFolder').onclick = async () => {
-  const link = prompt('Paste the Google Drive folder link');
+$('addFolder').onclick = () => {
+  $('addBox').classList.toggle('on');
+  if ($('addBox').classList.contains('on')) $('addLink').focus();
+};
+$('addCancel').onclick = () => { $('addBox').classList.remove('on'); $('addLink').value = ''; };
+$('addLink').addEventListener('keydown', e => { if (e.key === 'Enter') $('addGo').click(); });
+
+$('addGo').onclick = async () => {
+  const link = $('addLink').value;
   if (!link) return;
   const id = folderIdFrom(link);
   if (!id){ toast('That does not look like a folder link'); return; }
+  $('addBox').classList.remove('on'); $('addLink').value = '';
 
   const { data:{ session } } = await sb.auth.getSession();
   const token = session && session.provider_token;
