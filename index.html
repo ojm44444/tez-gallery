@@ -55,7 +55,7 @@
   }
   .src[aria-pressed="true"]{color:var(--text);border-color:#3d424b;background:#1f2228}
 
-  .albumbar{display:flex;justify-content:flex-end;padding:8px var(--pad) 0}
+  .albumbar{display:flex;justify-content:flex-end;gap:16px;padding:8px var(--pad) 0}
   .collapse{background:none;border:0;color:var(--dim);font:inherit;font-size:13px;cursor:pointer;padding:4px 0;text-decoration:underline}
   .album{border-top:1px solid var(--line)}
   .album:first-child{border-top:0}
@@ -134,7 +134,7 @@
 </header>
 <div class="sourcebar" id="sources"></div>
 
-<div class="albumbar"><button class="collapse" id="collapseAll">Collapse all</button></div>
+<div class="albumbar"><button class="collapse" id="addFolder">Add a Drive folder</button><button class="collapse" id="collapseAll">Collapse all</button></div>
 <div id="albums"></div>
 <div id="empty" class="empty" style="display:none"></div>
 
@@ -222,6 +222,7 @@ async function start(){
   }
   $('gate').classList.remove('on');
   await load();
+  await finishPendingFolder();
 }
 
 async function load(){
@@ -410,6 +411,117 @@ $('aOpen').onclick = () => {
 $('lbClose').onclick = close;
 $('lbPrev').onclick = () => step(-1);
 $('lbNext').onclick = () => step(1);
+// ---- Add a Drive folder -------------------------------------------------
+// The page asks Google for read-only Drive access as the signed-in band account,
+// lists the images in that folder and files them as a new album. If Google will not
+// give that access, the folder is still saved and Owen can pull it in.
+const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.readonly';
+
+function folderIdFrom(link){
+  const t = (link || '').trim();
+  let m = t.match(/\/folders\/([A-Za-z0-9_-]{10,})/);
+  if (m) return m[1];
+  m = t.match(/[?&]id=([A-Za-z0-9_-]{10,})/);
+  if (m) return m[1];
+  if (/^[A-Za-z0-9_-]{10,}$/.test(t)) return t;
+  return null;
+}
+
+async function driveList(token, folderId){
+  const q = encodeURIComponent(
+    "'" + folderId + "' in parents and mimeType contains 'image/' and trashed=false");
+  const f = encodeURIComponent(
+    'files(id,name,createdTime,imageMediaMetadata/time,imageMediaMetadata/width,imageMediaMetadata/height)');
+  const r = await fetch(
+    'https://www.googleapis.com/drive/v3/files?pageSize=1000&q=' + q + '&fields=' + f,
+    { headers: { Authorization: 'Bearer ' + token } });
+  if (!r.ok) throw new Error('drive ' + r.status);
+  return (await r.json()).files || [];
+}
+
+async function driveName(token, folderId){
+  const r = await fetch('https://www.googleapis.com/drive/v3/files/' + folderId + '?fields=name',
+    { headers: { Authorization: 'Bearer ' + token } });
+  if (!r.ok) return null;
+  return (await r.json()).name || null;
+}
+
+function takenAt(f){
+  const t = f.imageMediaMetadata && f.imageMediaMetadata.time;
+  if (t) return t.slice(0,4)+'-'+t.slice(5,7)+'-'+t.slice(8,10)+'T'+t.slice(11)+'Z';
+  return f.createdTime || null;
+}
+
+async function pullFolder(token, folderId, fallbackName){
+  const name = (await driveName(token, folderId)) || fallbackName;
+  const { data: src, error: se } = await sb.from('gallery_sources')
+    .upsert({ drive_folder_id: folderId, name: name, kind: 'ours', active: true },
+            { onConflict: 'drive_folder_id' })
+    .select('id,name').single();
+  if (se) throw se;
+
+  const files = await driveList(token, folderId);
+  if (files.length){
+    const rows = files.map(f => ({
+      drive_id: f.id, source_id: src.id, title: f.name, taken_at: takenAt(f),
+      drive_url: 'https://drive.google.com/file/d/' + f.id + '/view',
+      width: f.imageMediaMetadata ? f.imageMediaMetadata.width : null,
+      height: f.imageMediaMetadata ? f.imageMediaMetadata.height : null,
+      status: 'new', favourite: false
+    }));
+    const { error: pe } = await sb.from('gallery_photos')
+      .upsert(rows, { onConflict: 'drive_id', ignoreDuplicates: true });
+    if (pe) throw pe;
+  }
+  return { name: src.name, n: files.length };
+}
+
+async function finishPendingFolder(){
+  let pend = null;
+  try { pend = JSON.parse(sessionStorage.getItem('tezAddFolder') || 'null'); } catch(e){}
+  if (!pend) return;
+  sessionStorage.removeItem('tezAddFolder');
+  const { data:{ session } } = await sb.auth.getSession();
+  const token = session && session.provider_token;
+  if (!token){ toast('Could not get Drive access'); return; }
+  toast('Reading the folder...');
+  try {
+    const r = await pullFolder(token, pend.id, pend.name);
+    await load();
+    toast(r.n ? r.name + ': ' + r.n + ' photos' : 'No photos in that folder');
+  } catch(e){
+    toast('Could not read that folder');
+  }
+}
+
+$('addFolder').onclick = async () => {
+  const link = prompt('Paste the Google Drive folder link');
+  if (!link) return;
+  const id = folderIdFrom(link);
+  if (!id){ toast('That does not look like a folder link'); return; }
+
+  const { data:{ session } } = await sb.auth.getSession();
+  const token = session && session.provider_token;
+  if (token){
+    toast('Reading the folder...');
+    try {
+      const r = await pullFolder(token, id, 'New album');
+      await load();
+      toast(r.n ? r.name + ': ' + r.n + ' photos' : 'No photos in that folder');
+      return;
+    } catch(e){ /* fall through to asking Google for Drive access */ }
+  }
+  sessionStorage.setItem('tezAddFolder', JSON.stringify({ id: id, name: 'New album' }));
+  await sb.auth.signInWithOAuth({
+    provider: 'google',
+    options: {
+      scopes: DRIVE_SCOPE,
+      redirectTo: location.origin + location.pathname,
+      queryParams: { prompt: 'consent' }
+    }
+  });
+};
+
 $('collapseAll').onclick = () => {
   const close = !allShut();
   for (const a of albumOrder()) shut[a.id] = close;
