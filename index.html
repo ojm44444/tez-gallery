@@ -244,7 +244,7 @@ async function load(){
   const { data: ph } = await sb.from('gallery_photos').select('*')
     .order('taken_at', { ascending:false, nullsFirst:false }).order('id', { ascending:false }).limit(5000);
   photos = ph || [];
-  const { data: sr } = await sb.from('gallery_sources').select('id,name').order('id');
+  const { data: sr } = await sb.from('gallery_sources').select('id,name,kind,drive_folder_id').order('id');
   sources = sr || [];
   drawTabs(); drawSources(); draw();
 }
@@ -468,14 +468,20 @@ function takenAt(f){
 }
 
 async function pullFolder(token, folderId, fallbackName){
+  // Read Drive FIRST. If Drive says no, nothing in the database is touched, so a
+  // failed attempt can never rename or half-create an album.
+  const files = await driveList(token, folderId);
   const name = (await driveName(token, folderId)) || fallbackName;
+
+  const row = { drive_folder_id: folderId, kind: 'ours', active: true };
+  const existing = sources.find(x => x.drive_folder_id === folderId);
+  if (!existing || name !== fallbackName) row.name = name;
+  else row.name = existing.name;
+
   const { data: src, error: se } = await sb.from('gallery_sources')
-    .upsert({ drive_folder_id: folderId, name: name, kind: 'ours', active: true },
-            { onConflict: 'drive_folder_id' })
+    .upsert(row, { onConflict: 'drive_folder_id' })
     .select('id,name').single();
   if (se) throw se;
-
-  const files = await driveList(token, folderId);
   if (files.length){
     const rows = files.map(f => ({
       drive_id: f.id, source_id: src.id, title: f.name, taken_at: takenAt(f),
