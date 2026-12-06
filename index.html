@@ -55,6 +55,22 @@
   }
   .src[aria-pressed="true"]{color:var(--text);border-color:#3d424b;background:#1f2228}
 
+  .albumbar{display:flex;justify-content:flex-end;padding:8px var(--pad) 0}
+  .collapse{background:none;border:0;color:var(--dim);font:inherit;font-size:13px;cursor:pointer;padding:4px 0;text-decoration:underline}
+  .album{border-top:1px solid var(--line)}
+  .album:first-child{border-top:0}
+  .banner{
+    width:100%;display:flex;align-items:center;gap:10px;background:var(--panel);
+    border:0;border-bottom:1px solid var(--line);color:var(--text);
+    font:inherit;font-size:14px;font-weight:600;text-align:left;
+    padding:11px var(--pad);cursor:pointer;position:sticky;top:0;z-index:5;
+  }
+  .banner .chev{color:var(--dim);font-size:12px;width:12px;transition:transform .15s}
+  .album.shut .banner .chev{transform:rotate(-90deg)}
+  .banner .who{color:var(--dim);font-weight:450;font-size:12px}
+  .banner .left{margin-left:auto;color:var(--accent);font-size:12px;font-weight:600;white-space:nowrap}
+  .banner .tot{color:var(--dim);font-size:12px;font-weight:450;white-space:nowrap}
+  .album.shut .grid{display:none}
   .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:3px;padding:3px}
   @media(min-width:620px){.grid{grid-template-columns:repeat(3,1fr)}}
   @media(min-width:900px){.grid{grid-template-columns:repeat(4,1fr)}}
@@ -118,7 +134,8 @@
 </header>
 <div class="sourcebar" id="sources"></div>
 
-<div id="grid" class="grid"></div>
+<div class="albumbar"><button class="collapse" id="collapseAll">Collapse all</button></div>
+<div id="albums"></div>
 <div id="empty" class="empty" style="display:none"></div>
 
 <div class="lb" id="lb">
@@ -216,6 +233,13 @@ async function load(){
   drawTabs(); drawSources(); draw();
 }
 
+let shut = {};
+try { shut = JSON.parse(localStorage.getItem('tezShut') || '{}'); } catch(e){ shut = {}; }
+function saveShut(){ try { localStorage.setItem('tezShut', JSON.stringify(shut)); } catch(e){} }
+function isShut(id){ return !!shut[id]; }
+function toggleShut(id){ shut[id] = !shut[id]; saveShut(); }
+function allShut(){ const a = albumOrder(); return a.length > 0 && a.every(s => isShut(s.id)); }
+
 function drawTabs(){
   $('tabs').innerHTML = TABS.map(t => {
     const n = photos.filter(t.match).length;
@@ -257,32 +281,69 @@ function noPreview(img){
   }
 }
 
+function albumOrder(){
+  const newest = s => {
+    let best = '';
+    for (const p of photos) if (p.source_id === s.id && p.taken_at > best) best = p.taken_at;
+    return best;
+  };
+  return sources.filter(s => photos.some(p => p.source_id === s.id))
+                .sort((a,b) => newest(b).localeCompare(newest(a)));
+}
+
+function cellHtml(p, i){
+  return `<div class="cell ${p.status==='posted'?'posted':''}" data-i="${i}">
+      <img loading="lazy" src="${thumb(p)}" alt=""
+           onload="this.classList.add('on')"
+           onerror="noPreview(this)">
+      <div class="marks">${p.favourite?'&#9733;':''}${p.status==='posted'?'&#10003;':''}${p.status==='archived'?'&#8595;':''}</div>
+    </div>`;
+}
+
 function draw(){
   const t = TABS.find(x => x.id === tab);
-  view = photos.filter(t.match).filter(p => !source || p.source_id === source);
-  $('count').textContent = view.length + (view.length === 1 ? ' photo' : ' photos');
+  const picked = photos.filter(t.match).filter(p => !source || p.source_id === source);
+  $('count').textContent = picked.length + (picked.length === 1 ? ' photo' : ' photos');
 
   if (!photos.length){
-    $('grid').innerHTML = '';
+    $('albums').innerHTML = '';
     $('empty').style.display = '';
     $('empty').innerHTML = '<b>Nothing loaded yet</b>The photos get pulled in from Drive. Ask Owen to run the sync.';
     return;
   }
-  if (!view.length){
-    $('grid').innerHTML = '';
+  if (!picked.length){
+    $('albums').innerHTML = '';
     $('empty').style.display = '';
     $('empty').innerHTML = '<b>Nothing here</b>' + (tab === 'new' ? 'Everything in this album has been dealt with.' : 'Try another tab.');
     return;
   }
   $('empty').style.display = 'none';
-  $('grid').innerHTML = view.map((p,i) => `
-    <div class="cell ${p.status==='posted'?'posted':''}" data-i="${i}">
-      <img loading="lazy" src="${thumb(p)}" alt=""
-           onload="this.classList.add('on')"
-           onerror="noPreview(this)">
-      <div class="marks">${p.favourite?'&#9733;':''}${p.status==='posted'?'&#10003;':''}${p.status==='archived'?'&#8595;':''}</div>
-    </div>`).join('');
-  $('grid').querySelectorAll('.cell').forEach(c => c.onclick = () => open(+c.dataset.i));
+
+  view = [];
+  let html = '';
+  for (const a of albumOrder()){
+    const mine = picked.filter(p => p.source_id === a.id);
+    if (!mine.length) continue;
+    const shut = isShut(a.id);
+    const left = photos.filter(p => p.source_id === a.id && p.status === 'new').length;
+    const cells = shut ? '' : mine.map(p => cellHtml(p, view.push(p) - 1)).join('');
+    html += `<section class="album ${shut?'shut':''}" data-a="${a.id}">
+        <button class="banner" data-a="${a.id}">
+          <span class="chev">&#9660;</span>
+          <span>${a.name}</span>
+          ${a.kind === 'theirs' ? '<span class="who">theirs</span>' : ''}
+          ${left ? `<span class="left">${left} to post</span>` : `<span class="tot">${mine.length}</span>`}
+        </button>
+        <div class="grid">${cells}</div>
+      </section>`;
+  }
+  $('albums').innerHTML = html;
+
+  $('albums').querySelectorAll('.banner').forEach(b => b.onclick = () => {
+    toggleShut(+b.dataset.a); draw();
+  });
+  $('albums').querySelectorAll('.cell').forEach(c => c.onclick = () => open(+c.dataset.i));
+  $('collapseAll').textContent = allShut() ? 'Open all' : 'Collapse all';
 }
 
 function open(i){
@@ -349,6 +410,12 @@ $('aOpen').onclick = () => {
 $('lbClose').onclick = close;
 $('lbPrev').onclick = () => step(-1);
 $('lbNext').onclick = () => step(1);
+$('collapseAll').onclick = () => {
+  const close = !allShut();
+  for (const a of albumOrder()) shut[a.id] = close;
+  saveShut(); draw();
+};
+
 document.addEventListener('keydown', e => {
   if (!$('lb').classList.contains('on')) return;
   if (e.key === 'Escape') close();
