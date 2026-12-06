@@ -191,12 +191,27 @@ function drawTabs(){
 
 function drawSources(){
   if (!sources.length) return;
+  const used = sources.filter(s => photos.some(p => p.source_id === s.id));
+  if (used.length < 2) { $('sources').style.display = 'none'; return; }
   const all = `<button class="src" data-s="0" aria-pressed="${source===0}">All folders</button>`;
-  $('sources').innerHTML = all + sources.map(s =>
+  $('sources').innerHTML = all + used.map(s =>
     `<button class="src" data-s="${s.id}" aria-pressed="${source===s.id}">${s.name}</button>`).join('');
   $('sources').querySelectorAll('.src').forEach(b => b.onclick = () => {
     source = +b.dataset.s; drawSources(); draw();
   });
+}
+
+function noPreview(img){
+  const cell = img.parentNode;
+  if (!cell) return;
+  img.onerror = null;
+  img.style.display = 'none';
+  if (!cell.querySelector('.fail')){
+    const d = document.createElement('div');
+    d.className = 'fail';
+    d.textContent = 'no preview yet';
+    cell.appendChild(d);
+  }
 }
 
 function draw(){
@@ -219,9 +234,9 @@ function draw(){
   $('empty').style.display = 'none';
   $('grid').innerHTML = view.map((p,i) => `
     <div class="cell ${p.status==='posted'?'posted':''}" data-i="${i}">
-      <img loading="lazy" src="${thumb(p)}" alt="${(p.title||'').replace(/"/g,'')}"
+      <img loading="lazy" src="${thumb(p)}" alt=""
            onload="this.classList.add('on')"
-           onerror="this.remove();this.parentNode.insertAdjacentHTML('beforeend','<div class=fail>no preview</div>')">
+           onerror="noPreview(this)">
       <div class="marks">${p.favourite?'&#9733;':''}${p.status==='posted'?'&#10003;':''}${p.status==='archived'?'&#8595;':''}</div>
     </div>`).join('');
   $('grid').querySelectorAll('.cell').forEach(c => c.onclick = () => open(+c.dataset.i));
