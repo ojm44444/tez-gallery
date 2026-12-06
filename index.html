@@ -46,6 +46,7 @@
   }
   .tab[aria-selected="true"]{color:var(--text);border-bottom-color:var(--accent)}
   .tab .n{font-size:12px;color:var(--dim);margin-left:5px;font-weight:450}
+  .src .n{font-size:11px;color:var(--accent);margin-left:4px;font-weight:600}
   .sourcebar{display:flex;gap:8px;overflow-x:auto;padding:10px var(--pad) 12px;scrollbar-width:none;border-bottom:1px solid var(--line)}
   .sourcebar::-webkit-scrollbar{display:none}
   .src{
@@ -158,7 +159,7 @@ const sb = window.supabase.createClient(SUPA_URL, SUPA_KEY, {
 });
 
 const TABS = [
-  { id:'new',    label:'To post',    match: p => p.status === 'new' },
+  { id:'new',    label:'Not posted', match: p => p.status === 'new' },
   { id:'fav',    label:'Favourites', match: p => p.favourite && p.status !== 'archived' },
   { id:'posted', label:'Posted',     match: p => p.status === 'posted' },
   { id:'arch',   label:'Not for feed', match: p => p.status === 'archived' },
@@ -225,11 +226,19 @@ function drawTabs(){
 
 function drawSources(){
   if (!sources.length) return;
-  const used = sources.filter(s => photos.some(p => p.source_id === s.id));
+  const newest = s => {
+    let best = '';
+    for (const p of photos) if (p.source_id === s.id && p.taken_at > best) best = p.taken_at;
+    return best;
+  };
+  const used = sources.filter(s => photos.some(p => p.source_id === s.id))
+                      .sort((a,b) => newest(b).localeCompare(newest(a)));
   if (used.length < 2) { $('sources').style.display = 'none'; return; }
-  const all = `<button class="src" data-s="0" aria-pressed="${source===0}">All folders</button>`;
-  $('sources').innerHTML = all + used.map(s =>
-    `<button class="src" data-s="${s.id}" aria-pressed="${source===s.id}">${s.name}</button>`).join('');
+  const all = `<button class="src" data-s="0" aria-pressed="${source===0}">All albums</button>`;
+  $('sources').innerHTML = all + used.map(s => {
+    const left = photos.filter(p => p.source_id === s.id && p.status === 'new').length;
+    return `<button class="src" data-s="${s.id}" aria-pressed="${source===s.id}">${s.name}${left?` <span class="n">${left}</span>`:''}</button>`;
+  }).join('');
   $('sources').querySelectorAll('.src').forEach(b => b.onclick = () => {
     source = +b.dataset.s; drawSources(); draw();
   });
@@ -262,7 +271,7 @@ function draw(){
   if (!view.length){
     $('grid').innerHTML = '';
     $('empty').style.display = '';
-    $('empty').innerHTML = '<b>Nothing here</b>' + (tab === 'new' ? 'Everything in this folder has been dealt with.' : 'Try another tab.');
+    $('empty').innerHTML = '<b>Nothing here</b>' + (tab === 'new' ? 'Everything in this album has been dealt with.' : 'Try another tab.');
     return;
   }
   $('empty').style.display = 'none';
@@ -282,7 +291,9 @@ function open(i){
   if (!p) return;
   $('lbImg').src = thumb(p, true);
   $('lbName').textContent = p.title || 'Untitled';
-  $('lbDate').textContent = p.taken_at ? new Date(p.taken_at).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}) : '';
+  const alb = (sources.find(s => s.id === p.source_id) || {}).name || '';
+  const dt = p.taken_at ? new Date(p.taken_at).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}) : '';
+  $('lbDate').textContent = [alb, dt].filter(Boolean).join('  ·  ');
   $('aPost').classList.toggle('on', p.status === 'posted');
   $('aFav').classList.toggle('on', !!p.favourite);
   $('aArch').classList.toggle('on', p.status === 'archived');
