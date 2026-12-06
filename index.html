@@ -93,9 +93,15 @@
     background:#23262c;border:1px solid var(--line);color:var(--text);font-size:14px;padding:10px 16px;border-radius:9px;
     opacity:0;pointer-events:none;transition:opacity .2s;z-index:60}
   .toast.on{opacity:1}
-  .setup{padding:28px var(--pad);max-width:620px;margin:0 auto;color:var(--dim);font-size:15px;line-height:1.55}
-  .setup h2{color:var(--text);font-size:17px;margin:0 0 10px}
-  .setup code{background:var(--panel);padding:2px 6px;border-radius:5px;font-size:13px}
+  .gate{position:fixed;inset:0;z-index:70;background:var(--bg);display:none;
+    flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:32px 24px;text-align:center}
+  .gate.on{display:flex}
+  .gate h2{font-size:21px;font-weight:650;margin:0}
+  .gate p{margin:0;color:var(--dim);font-size:15px;line-height:1.5;max-width:300px}
+  .gbtn{display:flex;align-items:center;gap:10px;background:#fff;color:#1f1f1f;border:0;
+    font:inherit;font-size:15px;font-weight:600;padding:13px 22px;border-radius:10px;cursor:pointer;margin-top:4px}
+  .gbtn svg{width:18px;height:18px}
+  .signout{background:none;border:0;color:var(--dim);font:inherit;font-size:13px;cursor:pointer;padding:0;text-decoration:underline}
 </style>
 </head>
 <body>
@@ -128,24 +134,26 @@
 
 <div class="toast" id="toast"></div>
 
+<div class="gate" id="gate">
+  <h2 id="gateTitle">TEZ Photos</h2>
+  <p id="gateText">Sign in to see the photos.</p>
+  <button class="gbtn" id="gateBtn">
+    <svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.6l6.8-6.8C35.6 2.4 30.2 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.2 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.6c0-1.6-.1-3.1-.4-4.6H24v9.1h12.4c-.5 2.9-2.2 5.3-4.6 7l7.2 5.6c4.2-3.9 6.6-9.7 6.6-16.6z"/><path fill="#FBBC05" d="M10.5 28.7c-.5-1.5-.8-3-.8-4.7s.3-3.2.8-4.7l-7.9-6.1C1 16.3 0 20 0 24s1 7.7 2.6 10.8l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.2-5.6c-2 1.4-4.6 2.2-8.7 2.2-6.3 0-11.6-3.7-13.5-8.9l-7.9 6.1C6.5 42.6 14.6 48 24 48z"/></svg>
+    Sign in with Google
+  </button>
+  <button class="signout" id="gateOut" style="display:none">Use a different account</button>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <script>
+// This key is public on purpose. On its own it opens nothing: the database only
+// hands out photos to someone signed in with Google whose address is on the list.
 const SUPA_URL = 'https://hsuwqqjibburviduyfzy.supabase.co';
+const SUPA_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhzdXdxcWppYmJ1cnZpZHV5Znp5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzUzMTYzNDYsImV4cCI6MjA5MDg5MjM0Nn0.9TVR0buGlJWBubgl0MOa3LVd2P5h1OQiyYIs2OqBhqw';
 
-// The key is never kept in this file. It arrives once in the link Owen sends
-// (#k=...), gets saved on the phone, and the link is cleaned up straight away.
-let SUPA_KEY = '';
-(function(){
-  const m = location.hash.match(/[#&]k=([^&]+)/);
-  if (m) {
-    SUPA_KEY = decodeURIComponent(m[1]);
-    try { localStorage.setItem('tezgal_k', SUPA_KEY); } catch(e){}
-    history.replaceState(null, '', location.pathname + location.search);
-  } else {
-    try { SUPA_KEY = localStorage.getItem('tezgal_k') || ''; } catch(e){}
-  }
-})();
-
-const H = { apikey: SUPA_KEY, Authorization: 'Bearer ' + SUPA_KEY };
+const sb = window.supabase.createClient(SUPA_URL, SUPA_KEY, {
+  auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+});
 
 const TABS = [
   { id:'new',    label:'To post',    match: p => p.status === 'new' },
@@ -165,19 +173,43 @@ function thumb(p, big){
   return '';
 }
 
-async function load(){
-  if (!SUPA_KEY){
-    document.querySelector('header').style.display = 'none';
-    document.getElementById('sources').style.display = 'none';
-    document.getElementById('empty').style.display = '';
-    document.getElementById('empty').innerHTML =
-      '<b>Open the link Owen sent you</b>It only needs doing once on this phone. After that, save the page to your home screen.';
+function showGate(title, text, btn, out){
+  $('gateTitle').textContent = title;
+  $('gateText').textContent = text;
+  $('gateBtn').style.display = btn ? '' : 'none';
+  $('gateOut').style.display = out ? '' : 'none';
+  $('gate').classList.add('on');
+}
+
+$('gateBtn').onclick = () => sb.auth.signInWithOAuth({
+  provider: 'google',
+  options: { redirectTo: location.origin + location.pathname }
+});
+$('gateOut').onclick = async () => { await sb.auth.signOut(); location.reload(); };
+
+async function start(){
+  const { data:{ session } } = await sb.auth.getSession();
+  if (!session){
+    showGate('TEZ Photos', 'Sign in to see the photos.', true, false);
     return;
   }
-  const r = await fetch(SUPA_URL + '/rest/v1/gallery_photos?select=*&order=taken_at.desc.nullslast,id.desc&limit=5000', { headers: H });
-  photos = r.ok ? await r.json() : [];
-  const s = await fetch(SUPA_URL + '/rest/v1/gallery_sources?select=id,name&order=id', { headers: H });
-  sources = s.ok ? await s.json() : [];
+  const { data: me, error } = await sb.from('gallery_people').select('email').limit(1);
+  if (error || !me || !me.length){
+    showGate('Not on the list',
+      'This account cannot see the photos. Ask Owen to add ' + (session.user.email || 'your address') + '.',
+      false, true);
+    return;
+  }
+  $('gate').classList.remove('on');
+  await load();
+}
+
+async function load(){
+  const { data: ph } = await sb.from('gallery_photos').select('*')
+    .order('taken_at', { ascending:false, nullsFirst:false }).order('id', { ascending:false }).limit(5000);
+  photos = ph || [];
+  const { data: sr } = await sb.from('gallery_sources').select('id,name').order('id');
+  sources = sr || [];
   drawTabs(); drawSources(); draw();
 }
 
@@ -265,13 +297,10 @@ function toast(msg){
 }
 
 async function save(p, patch){
+  const before = { status: p.status, favourite: p.favourite, posted_at: p.posted_at };
   Object.assign(p, patch);
-  const r = await fetch(SUPA_URL + '/rest/v1/gallery_photos?id=eq.' + p.id, {
-    method: 'PATCH',
-    headers: { ...H, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
-    body: JSON.stringify(patch)
-  });
-  if (!r.ok) { toast('Did not save'); return false; }
+  const { error } = await sb.from('gallery_photos').update(patch).eq('id', p.id);
+  if (error) { Object.assign(p, before); toast('Did not save'); return false; }
   drawTabs();
   return true;
 }
@@ -322,7 +351,7 @@ $('lb').addEventListener('touchend', e => {
   sx = null;
 }, {passive:true});
 
-load();
+start();
 </script>
 </body>
 </html>
