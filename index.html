@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d0e10">
+<title>TEZ Photos</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<style>
+  :root{
+    --bg:#0d0e10;
+    --panel:#17191d;
+    --line:#26292f;
+    --text:#f2f3f5;
+    --dim:#8d939d;
+    --accent:#6ee7a8;
+    --warn:#ffb86b;
+    --pad:14px;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--text)}
+  body{
+    font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    padding-bottom:env(safe-area-inset-bottom);
+    overscroll-behavior-y:contain;
+  }
+  header{
+    position:sticky;top:0;z-index:20;background:rgba(13,14,16,.94);
+    backdrop-filter:saturate(140%) blur(12px);
+    padding:calc(env(safe-area-inset-top) + 12px) var(--pad) 0;
+  }
+  .titlerow{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+  h1{font-size:19px;font-weight:650;margin:0;letter-spacing:-.01em}
+  .count{font-size:13px;color:var(--dim);white-space:nowrap}
+  .tabs{display:flex;gap:18px;overflow-x:auto;margin-top:12px;scrollbar-width:none}
+  .tabs::-webkit-scrollbar{display:none}
+  .tab{
+    flex:0 0 auto;background:none;border:0;padding:0 0 10px;margin:0;
+    color:var(--dim);font:inherit;font-size:15px;font-weight:550;cursor:pointer;
+    border-bottom:2px solid transparent;
+  }
+  .tab[aria-selected="true"]{color:var(--text);border-bottom-color:var(--accent)}
+  .tab .n{font-size:12px;color:var(--dim);margin-left:5px;font-weight:450}
+  .sourcebar{display:flex;gap:8px;overflow-x:auto;padding:10px var(--pad) 12px;scrollbar-width:none;border-bottom:1px solid var(--line)}
+  .sourcebar::-webkit-scrollbar{display:none}
+  .src{
+    flex:0 0 auto;background:var(--panel);border:1px solid var(--line);color:var(--dim);
+    font:inherit;font-size:13px;padding:6px 11px;border-radius:7px;cursor:pointer;
+  }
+  .src[aria-pressed="true"]{color:var(--text);border-color:#3d424b;background:#1f2228}
+
+  .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:3px;padding:3px}
+  @media(min-width:620px){.grid{grid-template-columns:repeat(3,1fr)}}
+  @media(min-width:900px){.grid{grid-template-columns:repeat(4,1fr)}}
+  @media(min-width:1200px){.grid{grid-template-columns:repeat(5,1fr)}}
+  .cell{position:relative;aspect-ratio:1;background:var(--panel);overflow:hidden;cursor:pointer}
+  .cell img{width:100%;height:100%;object-fit:cover;display:block;opacity:0;transition:opacity .25s}
+  .cell img.on{opacity:1}
+  .cell.posted img{opacity:.38}
+  .cell .marks{position:absolute;left:6px;bottom:6px;display:flex;gap:5px;font-size:13px;line-height:1;pointer-events:none;text-shadow:0 1px 3px rgba(0,0,0,.7)}
+  .cell .fail{position:absolute;inset:0;display:grid;place-items:center;font-size:11px;color:var(--dim);padding:8px;text-align:center}
+
+  .empty{padding:60px 24px;text-align:center;color:var(--dim);font-size:15px}
+  .empty b{display:block;color:var(--text);font-weight:600;margin-bottom:6px}
+
+  /* lightbox */
+  .lb{position:fixed;inset:0;z-index:50;background:#000;display:none;flex-direction:column}
+  .lb.on{display:flex}
+  .lb .pic{flex:1;min-height:0;display:grid;place-items:center;padding:env(safe-area-inset-top) 0 0}
+  .lb .pic img{max-width:100%;max-height:100%;object-fit:contain}
+  .lb .meta{padding:10px var(--pad) 2px;font-size:13px;color:var(--dim);display:flex;justify-content:space-between;gap:12px}
+  .lb .meta .name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .acts{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:10px var(--pad) calc(env(safe-area-inset-bottom) + 14px)}
+  .act{
+    background:var(--panel);border:1px solid var(--line);color:var(--text);
+    font:inherit;font-size:13px;font-weight:550;padding:13px 4px;border-radius:10px;cursor:pointer;
+    display:flex;flex-direction:column;align-items:center;gap:5px;
+  }
+  .act .ic{font-size:17px;line-height:1}
+  .act.on{border-color:var(--accent);color:var(--accent)}
+  .act.on.amber{border-color:var(--warn);color:var(--warn)}
+  .lb .close{position:absolute;top:calc(env(safe-area-inset-top) + 8px);right:10px;z-index:2;
+    background:rgba(0,0,0,.55);border:0;color:#fff;font-size:22px;line-height:1;width:38px;height:38px;border-radius:50%;cursor:pointer}
+  .lb .nav{position:absolute;top:50%;transform:translateY(-50%);background:rgba(0,0,0,.4);border:0;color:#fff;
+    font-size:26px;width:44px;height:64px;cursor:pointer}
+  .lb .prev{left:0;border-radius:0 8px 8px 0}
+  .lb .next{right:0;border-radius:8px 0 0 8px}
+
+  .toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 18px);transform:translateX(-50%);
+    background:#23262c;border:1px solid var(--line);color:var(--text);font-size:14px;padding:10px 16px;border-radius:9px;
+    opacity:0;pointer-events:none;transition:opacity .2s;z-index:60}
+  .toast.on{opacity:1}
+  .setup{padding:28px var(--pad);max-width:620px;margin:0 auto;color:var(--dim);font-size:15px;line-height:1.55}
+  .setup h2{color:var(--text);font-size:17px;margin:0 0 10px}
+  .setup code{background:var(--panel);padding:2px 6px;border-radius:5px;font-size:13px}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="titlerow">
+    <h1>TEZ Photos</h1>
+    <span class="count" id="count"></span>
+  </div>
+  <div class="tabs" id="tabs" role="tablist"></div>
+</header>
+<div class="sourcebar" id="sources"></div>
+
+<div id="grid" class="grid"></div>
+<div id="empty" class="empty" style="display:none"></div>
+
+<div class="lb" id="lb">
+  <button class="close" id="lbClose" aria-label="Close">&times;</button>
+  <button class="nav prev" id="lbPrev" aria-label="Previous">&#8249;</button>
+  <button class="nav next" id="lbNext" aria-label="Next">&#8250;</button>
+  <div class="pic"><img id="lbImg" alt=""></div>
+  <div class="meta"><span class="name" id="lbName"></span><span id="lbDate"></span></div>
+  <div class="acts">
+    <button class="act" id="aPost"><span class="ic">&#10003;</span><span>Posted</span></button>
+    <button class="act" id="aFav"><span class="ic">&#9733;</span><span>Favourite</span></button>
+    <button class="act amber" id="aArch"><span class="ic">&#8595;</span><span>Not for feed</span></button>
+    <button class="act" id="aOpen"><span class="ic">&#8599;</span><span>Original</span></button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const SUPA_URL = 'https://hsuwqqjibburviduyfzy.supabase.co';
+
+// The key is never kept in this file. It arrives once in the link Owen sends
+// (#k=...), gets saved on the phone, and the link is cleaned up straight away.
+let SUPA_KEY = '';
+(function(){
+  const m = location.hash.match(/[#&]k=([^&]+)/);
+  if (m) {
+    SUPA_KEY = decodeURIComponent(m[1]);
+    try { localStorage.setItem('tezgal_k', SUPA_KEY); } catch(e){}
+    history.replaceState(null, '', location.pathname + location.search);
+  } else {
+    try { SUPA_KEY = localStorage.getItem('tezgal_k') || ''; } catch(e){}
+  }
+})();
+
+const H = { apikey: SUPA_KEY, Authorization: 'Bearer ' + SUPA_KEY };
+
+const TABS = [
+  { id:'new',    label:'To post',    match: p => p.status === 'new' },
+  { id:'fav',    label:'Favourites', match: p => p.favourite && p.status !== 'archived' },
+  { id:'posted', label:'Posted',     match: p => p.status === 'posted' },
+  { id:'arch',   label:'Not for feed', match: p => p.status === 'archived' },
+  { id:'all',    label:'Everything', match: () => true }
+];
+
+let photos = [], sources = [], tab = 'new', source = 0, view = [], idx = 0;
+
+const $ = id => document.getElementById(id);
+
+function thumb(p, big){
+  if (p.thumb_path) return SUPA_URL + '/storage/v1/object/public/gallery/' + p.thumb_path;
+  if (p.drive_id) return 'https://drive.google.com/thumbnail?id=' + p.drive_id + '&sz=' + (big ? 'w1600' : 'w500');
+  return '';
+}
+
+async function load(){
+  if (!SUPA_KEY){
+    document.querySelector('header').style.display = 'none';
+    document.getElementById('sources').style.display = 'none';
+    document.getElementById('empty').style.display = '';
+    document.getElementById('empty').innerHTML =
+      '<b>Open the link Owen sent you</b>It only needs doing once on this phone. After that, save the page to your home screen.';
+    return;
+  }
+  const r = await fetch(SUPA_URL + '/rest/v1/gallery_photos?select=*&order=taken_at.desc.nullslast,id.desc&limit=5000', { headers: H });
+  photos = r.ok ? await r.json() : [];
+  const s = await fetch(SUPA_URL + '/rest/v1/gallery_sources?select=id,name&order=id', { headers: H });
+  sources = s.ok ? await s.json() : [];
+  drawTabs(); drawSources(); draw();
+}
+
+function drawTabs(){
+  $('tabs').innerHTML = TABS.map(t => {
+    const n = photos.filter(t.match).length;
+    return `<button class="tab" role="tab" data-t="${t.id}" aria-selected="${t.id===tab}">${t.label}<span class="n">${n}</span></button>`;
+  }).join('');
+  $('tabs').querySelectorAll('.tab').forEach(b => b.onclick = () => { tab = b.dataset.t; drawTabs(); draw(); });
+}
+
+function drawSources(){
+  if (!sources.length) return;
+  const all = `<button class="src" data-s="0" aria-pressed="${source===0}">All folders</button>`;
+  $('sources').innerHTML = all + sources.map(s =>
+    `<button class="src" data-s="${s.id}" aria-pressed="${source===s.id}">${s.name}</button>`).join('');
+  $('sources').querySelectorAll('.src').forEach(b => b.onclick = () => {
+    source = +b.dataset.s; drawSources(); draw();
+  });
+}
+
+function draw(){
+  const t = TABS.find(x => x.id === tab);
+  view = photos.filter(t.match).filter(p => !source || p.source_id === source);
+  $('count').textContent = view.length + (view.length === 1 ? ' photo' : ' photos');
+
+  if (!photos.length){
+    $('grid').innerHTML = '';
+    $('empty').style.display = '';
+    $('empty').innerHTML = '<b>Nothing loaded yet</b>The photos get pulled in from Drive. Ask Owen to run the sync.';
+    return;
+  }
+  if (!view.length){
+    $('grid').innerHTML = '';
+    $('empty').style.display = '';
+    $('empty').innerHTML = '<b>Nothing here</b>' + (tab === 'new' ? 'Everything in this folder has been dealt with.' : 'Try another tab.');
+    return;
+  }
+  $('empty').style.display = 'none';
+  $('grid').innerHTML = view.map((p,i) => `
+    <div class="cell ${p.status==='posted'?'posted':''}" data-i="${i}">
+      <img loading="lazy" src="${thumb(p)}" alt="${(p.title||'').replace(/"/g,'')}"
+           onload="this.classList.add('on')"
+           onerror="this.remove();this.parentNode.insertAdjacentHTML('beforeend','<div class=fail>no preview</div>')">
+      <div class="marks">${p.favourite?'&#9733;':''}${p.status==='posted'?'&#10003;':''}${p.status==='archived'?'&#8595;':''}</div>
+    </div>`).join('');
+  $('grid').querySelectorAll('.cell').forEach(c => c.onclick = () => open(+c.dataset.i));
+}
+
+function open(i){
+  idx = i;
+  const p = view[idx];
+  if (!p) return;
+  $('lbImg').src = thumb(p, true);
+  $('lbName').textContent = p.title || 'Untitled';
+  $('lbDate').textContent = p.taken_at ? new Date(p.taken_at).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}) : '';
+  $('aPost').classList.toggle('on', p.status === 'posted');
+  $('aFav').classList.toggle('on', !!p.favourite);
+  $('aArch').classList.toggle('on', p.status === 'archived');
+  $('lb').classList.add('on');
+}
+
+function close(){ $('lb').classList.remove('on'); $('lbImg').src = ''; }
+function step(d){ const n = idx + d; if (n >= 0 && n < view.length) open(n); }
+
+let toastT;
+function toast(msg){
+  $('toast').textContent = msg; $('toast').classList.add('on');
+  clearTimeout(toastT); toastT = setTimeout(() => $('toast').classList.remove('on'), 1600);
+}
+
+async function save(p, patch){
+  Object.assign(p, patch);
+  const r = await fetch(SUPA_URL + '/rest/v1/gallery_photos?id=eq.' + p.id, {
+    method: 'PATCH',
+    headers: { ...H, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+    body: JSON.stringify(patch)
+  });
+  if (!r.ok) { toast('Did not save'); return false; }
+  drawTabs();
+  return true;
+}
+
+$('aPost').onclick = async () => {
+  const p = view[idx];
+  const posted = p.status === 'posted';
+  if (await save(p, posted ? { status:'new', posted_at:null } : { status:'posted', posted_at:new Date().toISOString() })){
+    toast(posted ? 'Back in the to-post pile' : 'Marked posted');
+    open(idx);
+    if (tab === 'new' && !posted) { draw(); view.length ? open(Math.min(idx, view.length-1)) : close(); }
+  }
+};
+$('aFav').onclick = async () => {
+  const p = view[idx];
+  if (await save(p, { favourite: !p.favourite })) { toast(p.favourite ? 'Favourited' : 'Unfavourited'); open(idx); }
+};
+$('aArch').onclick = async () => {
+  const p = view[idx];
+  const arch = p.status === 'archived';
+  if (await save(p, { status: arch ? 'new' : 'archived' })){
+    toast(arch ? 'Back in the to-post pile' : 'Moved to not for feed');
+    open(idx);
+    if (tab === 'new' && !arch) { draw(); view.length ? open(Math.min(idx, view.length-1)) : close(); }
+  }
+};
+$('aOpen').onclick = () => {
+  const p = view[idx];
+  if (p.drive_url) window.open(p.drive_url, '_blank');
+  else toast('No original link');
+};
+
+$('lbClose').onclick = close;
+$('lbPrev').onclick = () => step(-1);
+$('lbNext').onclick = () => step(1);
+document.addEventListener('keydown', e => {
+  if (!$('lb').classList.contains('on')) return;
+  if (e.key === 'Escape') close();
+  if (e.key === 'ArrowLeft') step(-1);
+  if (e.key === 'ArrowRight') step(1);
+});
+let sx = null;
+$('lb').addEventListener('touchstart', e => sx = e.touches[0].clientX, {passive:true});
+$('lb').addEventListener('touchend', e => {
+  if (sx === null) return;
+  const dx = e.changedTouches[0].clientX - sx;
+  if (Math.abs(dx) > 55) step(dx < 0 ? 1 : -1);
+  sx = null;
+}, {passive:true});
+
+load();
+</script>
+</body>
+</html>
