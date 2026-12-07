@@ -373,14 +373,26 @@ try { shut = JSON.parse(localStorage.getItem('tezShut') || '{}'); } catch(e){ sh
 function saveShut(){ try { localStorage.setItem('tezShut', JSON.stringify(shut)); } catch(e){} }
 function isShut(id){ return !!shut[id]; }
 function toggleShut(id){ shut[id] = !shut[id]; saveShut(); }
-function allShut(){ const a = albumOrder(); return a.length > 0 && a.every(s => isShut(s.id)); }
+// Only ever judge "all collapsed" by the albums actually on screen, so the
+// button never does the opposite of what it says.
+function shownAlbums(){
+  const t = TABS.find(x => x.id === tab);
+  const picked = photos.filter(t.match).filter(p => !source || p.source_id === source);
+  return albumOrder().filter(a => picked.some(p => p.source_id === a.id));
+}
+function allShut(){ const a = shownAlbums(); return a.length > 0 && a.every(s => isShut(s.id)); }
 
 function drawTabs(){
   $('tabs').innerHTML = TABS.map(t => {
     const n = photos.filter(t.match).length;
     return `<button class="tab" role="tab" data-t="${t.id}" aria-selected="${t.id===tab}">${t.label}<span class="n">${n}</span></button>`;
   }).join('');
-  $('tabs').querySelectorAll('.tab').forEach(b => b.onclick = () => { tab = b.dataset.t; drawTabs(); draw(); });
+  $('tabs').querySelectorAll('.tab').forEach(b => b.onclick = () => {
+    tab = b.dataset.t;
+    // nothing is more annoying than switching tab and seeing only album names
+    if (allShut()) for (const a of shownAlbums()) shut[a.id] = false;
+    saveShut(); drawTabs(); draw();
+  });
 }
 
 function drawSources(){
@@ -908,7 +920,7 @@ $('upFile').onchange = async () => {
 
 $('collapseAll').onclick = () => {
   const close = !allShut();
-  for (const a of albumOrder()) shut[a.id] = close;
+  for (const a of shownAlbums()) shut[a.id] = close;
   saveShut(); draw();
 };
 
