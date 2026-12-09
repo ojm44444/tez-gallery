@@ -291,7 +291,38 @@ let selMode = false, sel = [];  // ids of the chosen photos, in the order they w
 
 const $ = id => document.getElementById(id);
 
-function kept(path){ return SUPA_URL + '/storage/v1/object/public/gallery/' + path; }
+// Our own copies are fetched through a signed link, not a public one.
+//
+// The gallery bucket used to be public, which meant anyone who read this page's
+// JavaScript could list and download all 182 band photos without logging in at
+// all. Owen, 9 Dec 2026: "it's just showing everything in my drive, which is
+// obviously a bit of a risky one". The bucket is private now, so a link has to
+// be signed for whoever is logged in.
+//
+// Signing is done once per load, in one request for every path, and lasts 8
+// hours. kept() stays synchronous on purpose: it is called from inside markup
+// building in a dozen places, and making those async would have been a rewrite.
+let signed = {};
+function kept(path){ return signed[path] || ''; }
+
+async function signAll(){
+  const want = [];
+  for (const p of photos){
+    if (p.thumb_path) want.push(p.thumb_path);
+    if (p.file_path) want.push(p.file_path);
+  }
+  const uniq = Array.from(new Set(want));
+  const out = {};
+  // Supabase caps how many paths one call will sign, so go in chunks. A chunk
+  // that fails leaves the rest signed rather than blanking the whole grid.
+  for (let i = 0; i < uniq.length; i += 300){
+    const slice = uniq.slice(i, i + 300);
+    const { data, error } = await sb.storage.from('gallery').createSignedUrls(slice, 28800);
+    if (error){ console.error('[gallery] could not sign a batch:', error.message); continue; }
+    for (const r of (data || [])) if (r && r.signedUrl && !r.error) out[r.path] = r.signedUrl;
+  }
+  signed = out;
+}
 
 function thumb(p, big){
   if (p.thumb_path) return kept(p.thumb_path);
@@ -302,7 +333,10 @@ function thumb(p, big){
 // The link that actually hands the file over, ours first so a photographer
 // clearing out their Drive cannot take the photo away from us.
 function fileUrl(p){
-  if (p.file_path) return kept(p.file_path) + '?download=' + encodeURIComponent(p.title || 'tez');
+  // A signed link already carries ?token=, so the download hint has to join it
+  // with &. An unsigned path returns '' and must not become a relative link.
+  const own = p.file_path ? kept(p.file_path) : '';
+  if (own) return own + (own.indexOf('?') >= 0 ? '&' : '?') + 'download=' + encodeURIComponent(p.title || 'tez');
   if (p.drive_id) return 'https://drive.google.com/uc?export=download&id=' + p.drive_id;
   return p.drive_url || '';
 }
@@ -362,6 +396,9 @@ async function load(){
   const { data: ph } = await sb.from('gallery_photos').select('*')
     .order('taken_at', { ascending:false, nullsFirst:false }).order('id', { ascending:false }).limit(5000);
   photos = ph || [];
+  // Sign before drawing, or the first paint shows empty tiles for everything
+  // we hold ourselves.
+  await signAll();
   const { data: sr } = await sb.from('gallery_sources').select('id,name,kind,drive_folder_id').order('id');
   sources = sr || [];
   findTwins();
