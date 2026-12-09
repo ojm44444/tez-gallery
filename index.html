@@ -37,15 +37,21 @@
   .titlerow{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
   h1{font-size:19px;font-weight:650;margin:0;letter-spacing:-.01em}
   .count{font-size:13px;color:var(--dim);white-space:nowrap}
-  .tabs{display:flex;gap:18px;overflow-x:auto;margin-top:12px;scrollbar-width:none}
+  /* Owen, 9 Dec 2026: "you can't see what's a folder, what's not, what's been
+     posted before, what hasn't." Underlined text in a row all looked the same,
+     so every state is now a shape: a filled pill for the tab you are on, a card
+     for an album, a worded label on a photo. */
+  .tabs{display:flex;gap:7px;overflow-x:auto;margin-top:12px;padding-bottom:12px;scrollbar-width:none}
   .tabs::-webkit-scrollbar{display:none}
   .tab{
-    flex:0 0 auto;background:none;border:0;padding:0 0 10px;margin:0;
-    color:var(--dim);font:inherit;font-size:15px;font-weight:550;cursor:pointer;
-    border-bottom:2px solid transparent;
+    flex:0 0 auto;background:var(--panel);border:1px solid var(--line);margin:0;
+    padding:9px 14px;border-radius:999px;min-height:40px;
+    color:var(--dim);font:inherit;font-size:14px;font-weight:550;cursor:pointer;
+    display:flex;align-items:center;gap:6px;white-space:nowrap;
   }
-  .tab[aria-selected="true"]{color:var(--text);border-bottom-color:var(--accent)}
-  .tab .n{font-size:12px;color:var(--dim);margin-left:5px;font-weight:450}
+  .tab[aria-selected="true"]{background:var(--accent);border-color:var(--accent);color:#10231a;font-weight:650}
+  .tab .n{font-size:12px;color:var(--dim);font-weight:600}
+  .tab[aria-selected="true"] .n{color:#10231a;opacity:.72}
   .src .n{font-size:11px;color:var(--accent);margin-left:4px;font-weight:600}
   .sourcebar{display:flex;gap:8px;overflow-x:auto;padding:10px var(--pad) 12px;scrollbar-width:none;border-bottom:1px solid var(--line)}
   .sourcebar::-webkit-scrollbar{display:none}
@@ -55,7 +61,7 @@
   }
   .src[aria-pressed="true"]{color:var(--text);border-color:#3d424b;background:#1f2228}
 
-  .albumbar{display:flex;gap:16px;padding:8px var(--pad) 0;overflow-x:auto;scrollbar-width:none}
+  .albumbar{display:flex;gap:7px;padding:10px var(--pad) 2px;overflow-x:auto;scrollbar-width:none}
   .albumbar::-webkit-scrollbar{display:none}
   .addbox{display:none;gap:8px;padding:10px var(--pad)}
   .addbox.on{display:flex}
@@ -67,30 +73,61 @@
   .addgo{background:var(--accent);border:0;color:#10231a;font:inherit;font-size:14px;font-weight:650;
     padding:11px 18px;border-radius:9px;cursor:pointer}
   .addx{background:none;border:0;color:var(--dim);font-size:22px;line-height:1;cursor:pointer;padding:0 4px}
-  .collapse{background:none;border:0;color:var(--dim);font:inherit;font-size:13px;cursor:pointer;padding:4px 0;text-decoration:underline}
-  .album{border-top:1px solid var(--line)}
-  .album:first-child{border-top:0}
-  .banner{
-    width:100%;display:flex;align-items:center;gap:10px;background:var(--panel);
-    border:0;border-bottom:1px solid var(--line);color:var(--text);
-    font:inherit;font-size:14px;font-weight:600;text-align:left;
-    padding:11px var(--pad);cursor:pointer;position:sticky;top:0;z-index:5;
+  .collapse{
+    flex:0 0 auto;background:var(--panel);border:1px solid var(--line);color:var(--text);
+    font:inherit;font-size:13px;font-weight:550;padding:10px 13px;border-radius:9px;
+    min-height:40px;cursor:pointer;white-space:nowrap;
   }
-  .banner .chev{color:var(--dim);font-size:12px;width:12px;transition:transform .15s}
+  /* An album is a card with a cover, not a grey strip. It is no longer sticky:
+     stuck to the top it sat underneath the page header and got cut in half. */
+  .album{margin:18px 0 0}
+  .banner{
+    width:100%;display:flex;align-items:center;gap:12px;background:var(--panel);
+    border:1px solid var(--line);border-radius:14px;color:var(--text);
+    font:inherit;text-align:left;margin:0 var(--pad) 8px;width:calc(100% - var(--pad)*2);
+    padding:10px 12px;cursor:pointer;
+  }
+  .banner .cover{
+    flex:0 0 auto;width:46px;height:46px;border-radius:10px;overflow:hidden;
+    background:#1f2228;display:grid;place-items:center;color:var(--dim);font-size:16px;
+  }
+  .banner .cover img{width:100%;height:100%;object-fit:cover;display:block}
+  .banner .bname{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+  .banner .t{font-size:15px;font-weight:650;display:flex;align-items:center;gap:7px;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .banner .s{font-size:12px;color:var(--dim);font-weight:450}
+  .banner .s .left{color:var(--accent);font-weight:650}
+  .banner .chev{flex:0 0 auto;color:var(--dim);font-size:12px;width:14px;text-align:center;transition:transform .15s}
   .album.shut .banner .chev{transform:rotate(-90deg)}
-  .banner .who{color:var(--dim);font-weight:450;font-size:12px}
-  .banner .left{margin-left:auto;color:var(--accent);font-size:12px;font-weight:600;white-space:nowrap}
-  .banner .tot{color:var(--dim);font-size:12px;font-weight:450;white-space:nowrap}
+  .banner .who{
+    flex:0 0 auto;font-size:10px;font-weight:650;letter-spacing:.04em;text-transform:uppercase;
+    color:var(--warn);border:1px solid rgba(255,184,107,.45);border-radius:999px;padding:2px 7px;
+  }
   .album.shut .grid{display:none}
-  .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:3px;padding:3px}
+  .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:3px;padding:0 var(--pad)}
+  .grid .cell:first-child{border-top-left-radius:12px}
+  .grid .cell:nth-child(2){border-top-right-radius:12px}
   @media(min-width:620px){.grid{grid-template-columns:repeat(3,1fr)}}
   @media(min-width:900px){.grid{grid-template-columns:repeat(4,1fr)}}
   @media(min-width:1200px){.grid{grid-template-columns:repeat(5,1fr)}}
   .cell{position:relative;aspect-ratio:1;background:var(--panel);overflow:hidden;cursor:pointer}
   .cell img{width:100%;height:100%;object-fit:cover;display:block;opacity:0;transition:opacity .25s}
   .cell img.on{opacity:1}
-  .cell.posted img{opacity:.38}
-  .cell .marks{position:absolute;left:6px;bottom:6px;display:flex;gap:5px;font-size:13px;line-height:1;pointer-events:none;text-shadow:0 1px 3px rgba(0,0,0,.7)}
+  .cell.posted img{opacity:.42}
+  .cell.posted{background:#13241b}
+  .cell .marks{position:absolute;left:5px;bottom:5px;right:5px;display:flex;flex-wrap:wrap;gap:4px;
+    line-height:1;pointer-events:none}
+  .mk{
+    font-size:10px;font-weight:700;letter-spacing:.02em;padding:4px 7px;border-radius:999px;
+    background:rgba(13,14,16,.74);color:var(--text);backdrop-filter:blur(4px);
+  }
+  .mk.done{background:var(--accent);color:#10231a}
+  .mk.skip{background:var(--warn);color:#2a1a06}
+  .mk.star{background:rgba(13,14,16,.74);color:#ffd76b;font-size:12px;padding:3px 7px}
+  .mk.dupe{background:rgba(13,14,16,.74);color:var(--dim)}
+  /* a quiet dot meaning we hold our own copy of this one */
+  .cell .own{position:absolute;right:6px;bottom:6px;width:6px;height:6px;border-radius:50%;
+    background:rgba(242,243,245,.55);pointer-events:none}
   .cell .fail{position:absolute;inset:0;display:grid;place-items:center;font-size:11px;color:var(--dim);padding:8px;text-align:center}
   .cell.pick{outline:3px solid var(--accent);outline-offset:-3px}
   .cell .num{position:absolute;right:6px;top:6px;min-width:22px;height:22px;padding:0 5px;border-radius:11px;
@@ -196,6 +233,7 @@
   <button class="collapse" id="openCopy">Captions</button>
   <button class="collapse" id="addFolder">Add a Drive folder</button>
   <button class="collapse" id="collapseAll">Collapse all</button>
+  <button class="collapse" id="getApp" style="display:none">Put it on my home screen</button>
 </div>
 <input id="upFile" type="file" accept="image/*,video/*" multiple style="display:none">
 <div class="addbox" id="addBox">
@@ -274,6 +312,17 @@ const SUPA_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsI
 
 const sb = window.supabase.createClient(SUPA_URL, SUPA_KEY, {
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+});
+
+// Owen, 9 Dec 2026: "need to work on phone and be downloadable as an app."
+// The worker is what makes the browser offer to install it. iPhones never
+// offer, so there the button just says how to do it by hand.
+let installPrompt = null;
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault(); installPrompt = e;
+  if (!standalone) $('getApp').style.display = '';
 });
 
 const TABS = [
@@ -485,7 +534,8 @@ function cellHtml(p, i){
       ${img}
       ${p.kind==='video'?'<div class="vid">&#9654;</div>':''}
       ${pos>-1?`<div class="num">${pos+1}</div>`:''}
-      <div class="marks">${p.favourite?'&#9733;':''}${p.status==='posted'?'&#10003;':''}${p.status==='archived'?'&#8595;':''}${twins.has(p.id)?'&#9707;':''}${p.file_path?'&#9679;':''}</div>
+      <div class="marks">${p.favourite?'<span class="mk star">&#9733;</span>':''}${p.status==='posted'?'<span class="mk done">Posted</span>':''}${p.status==='archived'?'<span class="mk skip">Not for feed</span>':''}${twins.has(p.id)?'<span class="mk dupe">Double</span>':''}</div>
+      ${p.file_path?'<div class="own" title="we hold our own copy"></div>':''}
     </div>`;
 }
 
@@ -515,13 +565,17 @@ function draw(){
     if (!mine.length) continue;
     const shut = isShut(a.id);
     const left = photos.filter(p => p.source_id === a.id && p.status === 'new').length;
+    // the album's own first picture, so a shut album still shows what it is
+    const cover = thumb(mine[0]);
     const cells = shut ? '' : mine.map(p => cellHtml(p, view.push(p) - 1)).join('');
     html += `<section class="album ${shut?'shut':''}" data-a="${a.id}">
         <button class="banner" data-a="${a.id}">
+          <span class="cover">${cover ? `<img src="${cover}" alt="" onerror="this.remove()">` : '&#9633;'}</span>
+          <span class="bname">
+            <span class="t">${esc(a.name)}${a.kind === 'theirs' ? '<span class="who">theirs</span>' : ''}</span>
+            <span class="s">${mine.length} photo${mine.length===1?'':'s'}${left ? ` &middot; <span class="left">${left} to post</span>` : ''}</span>
+          </span>
           <span class="chev">&#9660;</span>
-          <span>${a.name}</span>
-          ${a.kind === 'theirs' ? '<span class="who">theirs</span>' : ''}
-          ${left ? `<span class="left">${left} to post</span>` : `<span class="tot">${mine.length}</span>`}
         </button>
         <div class="grid">${cells}</div>
       </section>`;
@@ -826,6 +880,13 @@ async function bulk(patch, word){
   toast(ids.length + ' ' + word);
   sel = []; drawTabs(); draw(); drawSel();
 }
+
+$('getApp').onclick = async () => {
+  if (installPrompt){ installPrompt.prompt(); await installPrompt.userChoice; installPrompt = null; $('getApp').style.display = 'none'; return; }
+  toast('Share button, then Add to Home Screen');
+};
+// An iPhone never fires that event, so offer it there by how the browser looks.
+if (!standalone && /iPhone|iPad|iPod/.test(navigator.userAgent)) $('getApp').style.display = '';
 
 $('selPosted').onclick = () => bulk({ status:'posted', posted_at:new Date().toISOString() }, 'marked posted');
 $('selFav').onclick    = () => bulk({ favourite:true }, 'favourited');
