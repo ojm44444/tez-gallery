@@ -466,11 +466,14 @@ async function load(){
   drawTabs(); drawSources(); draw();
 }
 
+// Owen, 14 Dec 2026: "it would be good if they're all collapsed, actually, until
+// we open them up." So shut is the resting state and the map only remembers the
+// ones he has opened; an album he has never touched is shut.
 let shut = {};
 try { shut = JSON.parse(localStorage.getItem('tezShut') || '{}'); } catch(e){ shut = {}; }
 function saveShut(){ try { localStorage.setItem('tezShut', JSON.stringify(shut)); } catch(e){} }
-function isShut(id){ return !!shut[id]; }
-function toggleShut(id){ shut[id] = !shut[id]; saveShut(); }
+function isShut(id){ return shut[id] !== false; }
+function toggleShut(id){ shut[id] = !isShut(id) ? true : false; saveShut(); }
 // Only ever judge "all collapsed" by the albums actually on screen, so the
 // button never does the opposite of what it says.
 function shownAlbums(){
@@ -487,8 +490,6 @@ function drawTabs(){
   }).join('');
   $('tabs').querySelectorAll('.tab').forEach(b => b.onclick = () => {
     tab = b.dataset.t;
-    // nothing is more annoying than switching tab and seeing only album names
-    if (allShut()) for (const a of shownAlbums()) shut[a.id] = false;
     saveShut(); drawTabs(); draw();
   });
 }
@@ -1058,7 +1059,7 @@ $('upFile').onchange = async () => {
 
 $('collapseAll').onclick = () => {
   const close = !allShut();
-  for (const a of shownAlbums()) shut[a.id] = close;
+  for (const a of shownAlbums()) shut[a.id] = close ? true : false;
   saveShut(); draw();
 };
 
