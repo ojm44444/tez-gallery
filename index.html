@@ -205,6 +205,7 @@
     background:#23262c;border:1px solid var(--line);color:var(--text);font-size:14px;padding:10px 16px;border-radius:9px;
     opacity:0;pointer-events:none;transition:opacity .2s;z-index:60}
   .toast.on{opacity:1}
+  .binnote{margin:2px 14px 14px;font-size:14px;line-height:1.5;color:var(--dim)}
   .gate{position:fixed;inset:0;z-index:70;background:var(--bg);display:none;
     flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:32px 24px;text-align:center}
   .gate.on{display:flex}
@@ -241,6 +242,7 @@
   <button class="addgo" id="addGo">Add</button>
   <button class="addx" id="addCancel" aria-label="Cancel">&times;</button>
 </div>
+<div class="binnote" id="binNote" style="display:none"></div>
 <div id="albums"></div>
 <div id="empty" class="empty" style="display:none"></div>
 
@@ -259,6 +261,7 @@
     <button class="act" id="aFav"><span class="ic">&#9733;</span><span>Favourite</span></button>
     <button class="act amber" id="aArch"><span class="ic">&#8595;</span><span>Not for feed</span></button>
     <button class="act" id="aOpen"><span class="ic">&#8599;</span><span>Original</span></button>
+    <button class="act" id="aDel"><span class="ic">&#128465;</span><span>Delete</span></button>
   </div>
 </div>
 
@@ -277,6 +280,7 @@
   <button class="selbtn" id="selPosted">Posted</button>
   <button class="selbtn" id="selFav">Favourite</button>
   <button class="selbtn" id="selArch">Not for feed</button>
+  <button class="selbtn" id="selDel">Delete</button>
   <button class="selbtn" id="selAll">All in album</button>
   <button class="selbtn" id="selDone">Done</button>
 </div>
@@ -325,13 +329,20 @@ window.addEventListener('beforeinstallprompt', e => {
   if (!standalone) $('getApp').style.display = '';
 });
 
+// Owen, 14 Dec 2026, on what Delete should do: "it's like a bin, but it goes in
+// the bin on the tools. It just stops being in the tool view but stays where it
+// is. Then, when I go in there and delete it permanently, it will actually
+// properly happen." So 'deleted' hides a photo from every other tab and touches
+// nothing in Drive. The Drive file only goes when he says so, inside Deleted.
+const binned = p => p.status === 'deleted';
 const TABS = [
   { id:'new',    label:'Not posted', match: p => p.status === 'new' },
-  { id:'fav',    label:'Favourites', match: p => p.favourite && p.status !== 'archived' },
+  { id:'fav',    label:'Favourites', match: p => p.favourite && p.status !== 'archived' && !binned(p) },
   { id:'posted', label:'Posted',     match: p => p.status === 'posted' },
   { id:'arch',   label:'Not for feed', match: p => p.status === 'archived' },
-  { id:'dupe',   label:'Doubles',     match: p => twins.has(p.id) },
-  { id:'all',    label:'Everything', match: () => true }
+  { id:'dupe',   label:'Doubles',     match: p => twins.has(p.id) && !binned(p) },
+  { id:'all',    label:'Everything', match: p => !binned(p) },
+  { id:'bin',    label:'Deleted',    match: binned }
 ];
 
 let photos = [], sources = [], tab = 'new', source = 0, view = [], idx = 0;
@@ -403,7 +414,7 @@ function hamming(a, b){
 
 function findTwins(){
   twins = new Set();
-  const h = photos.filter(p => p.hash && p.status !== 'archived');
+  const h = photos.filter(p => p.hash && p.status !== 'archived' && p.status !== 'deleted');
   for (let i = 0; i < h.length; i++)
     for (let j = i + 1; j < h.length; j++)
       if (hamming(h[i].hash, h[j].hash) <= 4){ twins.add(h[i].id); twins.add(h[j].id); }
@@ -543,6 +554,16 @@ function draw(){
   const t = TABS.find(x => x.id === tab);
   const picked = photos.filter(t.match).filter(p => !source || p.source_id === source);
   $('count').textContent = picked.length + (picked.length === 1 ? ' photo' : ' photos');
+  // Say plainly, in the bin itself, that nothing has gone from Drive yet.
+  const nb = $('binNote');
+  if (nb){
+    nb.style.display = tab === 'bin' ? '' : 'none';
+    nb.innerHTML = tab === 'bin'
+      ? 'These are out of the way, and every one is still in your Drive. '
+        + 'Tap a photo and use Original to open it in Drive if you want it gone for good, '
+        + 'or Delete in here to put it back.'
+      : '';
+  }
 
   if (!photos.length){
     $('albums').innerHTML = '';
@@ -654,6 +675,21 @@ $('aArch').onclick = async () => {
     toast(arch ? 'Back in the to-post pile' : 'Moved to not for feed');
     open(idx);
     if (tab === 'new' && !arch) { draw(); view.length ? open(Math.min(idx, view.length-1)) : close(); }
+  }
+};
+$('aDel').onclick = async () => {
+  const p = view[idx];
+  if (binned(p)){
+    if (await save(p, { status:'new' })){
+      toast('Back in the to-post pile'); draw();
+      view.length ? open(Math.min(idx, view.length - 1)) : close();
+    }
+    return;
+  }
+  if (await save(p, { status:'deleted' })){
+    toast('In the bin. Nothing has changed in your Drive.');
+    draw();
+    view.length ? open(Math.min(idx, view.length - 1)) : close();
   }
 };
 $('aOpen').onclick = () => {
@@ -891,6 +927,9 @@ if (!standalone && /iPhone|iPad|iPod/.test(navigator.userAgent)) $('getApp').sty
 $('selPosted').onclick = () => bulk({ status:'posted', posted_at:new Date().toISOString() }, 'marked posted');
 $('selFav').onclick    = () => bulk({ favourite:true }, 'favourited');
 $('selArch').onclick   = () => bulk({ status:'archived' }, 'moved to not for feed');
+$('selDel').onclick    = () => tab === 'bin'
+  ? bulk({ status:'new' }, 'back in the to-post pile')
+  : bulk({ status:'deleted' }, 'in the bin, nothing changed in your Drive');
 
 let chosenCopy = null;
 
