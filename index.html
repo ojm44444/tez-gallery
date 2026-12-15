@@ -206,7 +206,16 @@
     background:#23262c;border:1px solid var(--line);color:var(--text);font-size:14px;padding:10px 16px;border-radius:9px;
     opacity:0;pointer-events:none;transition:opacity .2s;z-index:60}
   .toast.on{opacity:1}
-  .binnote{margin:2px 14px 14px;font-size:14px;line-height:1.5;color:var(--dim)}
+  .catbar{display:flex;gap:16px;overflow-x:auto;padding:0 14px 10px;-webkit-overflow-scrolling:touch}
+.catbar:empty{display:none}
+.cat{flex:0 0 auto;border:0;background:none;color:var(--dim);font:inherit;font-size:14px;padding:4px 2px;cursor:pointer}
+.cat.on{color:var(--ink);font-weight:600;box-shadow:inset 0 -2px 0 var(--accent)}
+.tagger{margin:2px 14px 0;font-size:13px;color:var(--dim)}
+.tagger:empty{display:none}
+.lbcats{display:flex;gap:8px;flex-wrap:wrap;margin:10px 14px 0}
+.lbcat{border:1px solid var(--line);background:none;color:var(--dim);font:inherit;font-size:13px;padding:5px 11px;border-radius:999px;cursor:pointer}
+.lbcat.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.binnote{margin:2px 14px 14px;font-size:14px;line-height:1.5;color:var(--dim)}
   .gate{position:fixed;inset:0;z-index:70;background:var(--bg);display:none;
     flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:32px 24px;text-align:center}
   .gate.on{display:flex}
@@ -228,6 +237,7 @@
   <div class="tabs" id="tabs" role="tablist"></div>
 </header>
 <div class="sourcebar" id="sources"></div>
+<div class="catbar" id="catbar"></div>
 
 <div class="albumbar">
   <button class="collapse" id="selStart">Select</button>
@@ -257,6 +267,8 @@
     <iframe id="lbFrame" style="display:none" allow="autoplay" allowfullscreen></iframe>
   </div>
   <div class="meta"><span class="name" id="lbName"></span><span id="lbDate"></span></div>
+  <div class="tagger" id="lbWho"></div>
+  <div class="lbcats" id="lbCats"></div>
   <div class="acts">
     <button class="act" id="aPost"><span class="ic">&#10003;</span><span>Posted</span></button>
     <button class="act" id="aFav"><span class="ic">&#9733;</span><span>Favourite</span></button>
@@ -347,6 +359,13 @@ const TABS = [
 ];
 
 let photos = [], sources = [], tab = 'new', source = 0, view = [], idx = 0;
+// Owen, 14 Dec, on sorting them: "categorise them maybe by press or something
+// else... I don't know." He did not want to invent the list, so here it is:
+// the four kinds of photo a gig actually produces. Nothing is forced into one.
+const CATS = ['Live', 'Backstage', 'Press', 'Promo'];
+let cat = '';
+// Who marked a photo, so he can see whether it was him or the band account.
+let ME = { email: '', name: '' };
 let twins = new Set();          // photos that have a near-identical twin
 let selMode = false, sel = [];  // ids of the chosen photos, in the order they were tapped
 
@@ -441,13 +460,14 @@ async function start(){
     showGate('TEZ Photos', 'Sign in to see the photos.', true, false);
     return;
   }
-  const { data: me, error } = await sb.from('gallery_people').select('email').limit(1);
+  const { data: me, error } = await sb.from('gallery_people').select('email,name').limit(1);
   if (error || !me || !me.length){
     showGate('Not on the list',
       'This account cannot see the photos. Ask Owen to add ' + (session.user.email || 'your address') + '.',
       false, true);
     return;
   }
+  ME = { email: me[0].email || '', name: me[0].name || me[0].email || '' };
   $('gate').classList.remove('on');
   await load();
   await finishPendingFolder();
@@ -476,9 +496,14 @@ function isShut(id){ return shut[id] !== false; }
 function toggleShut(id){ shut[id] = !isShut(id) ? true : false; saveShut(); }
 // Only ever judge "all collapsed" by the albums actually on screen, so the
 // button never does the opposite of what it says.
-function shownAlbums(){
+function pickedNow(){
   const t = TABS.find(x => x.id === tab);
-  const picked = photos.filter(t.match).filter(p => !source || p.source_id === source);
+  return photos.filter(t.match)
+               .filter(p => !source || p.source_id === source)
+               .filter(p => !cat || p.category === cat);
+}
+function shownAlbums(){
+  const picked = pickedNow();
   return albumOrder().filter(a => picked.some(p => p.source_id === a.id));
 }
 function allShut(){ const a = shownAlbums(); return a.length > 0 && a.every(s => isShut(s.id)); }
@@ -492,6 +517,14 @@ function drawTabs(){
     tab = b.dataset.t;
     saveShut(); drawTabs(); draw();
   });
+}
+
+function drawCats(){
+  const used = CATS.filter(c => photos.some(p => p.category === c));
+  if (!used.length) { $('catbar').innerHTML = ''; return; }
+  $('catbar').innerHTML = [['', 'All']].concat(used.map(c => [c, c]))
+    .map(([v, label]) => `<button class="cat ${v === cat ? 'on' : ''}" data-c="${v}">${label}</button>`).join('');
+  $('catbar').querySelectorAll('.cat').forEach(b => b.onclick = () => { cat = b.dataset.c; draw(); });
 }
 
 function drawSources(){
@@ -553,8 +586,8 @@ function cellHtml(p, i){
 }
 
 function draw(){
-  const t = TABS.find(x => x.id === tab);
-  const picked = photos.filter(t.match).filter(p => !source || p.source_id === source);
+  drawCats();
+  const picked = pickedNow();
   $('count').textContent = picked.length + (picked.length === 1 ? ' photo' : ' photos');
   // Say plainly, in the bin itself, that nothing has gone from Drive yet.
   const nb = $('binNote');
@@ -633,6 +666,15 @@ function open(i){
   $('aPost').classList.toggle('on', p.status === 'posted');
   $('aFav').classList.toggle('on', !!p.favourite);
   $('aArch').classList.toggle('on', p.status === 'archived');
+  $('lbWho').textContent = p.marked_by
+    ? p.marked_by + (p.marked_at ? ' · ' + new Date(p.marked_at).toLocaleDateString('en-GB',{day:'numeric',month:'short'}) : '')
+    : '';
+  $('lbCats').innerHTML = CATS.map(c =>
+    `<button class="lbcat ${p.category === c ? 'on' : ''}" data-c="${c}">${c}</button>`).join('');
+  $('lbCats').querySelectorAll('.lbcat').forEach(b => b.onclick = async () => {
+    const want = p.category === b.dataset.c ? null : b.dataset.c;
+    if (await save(p, { category: want })) { toast(want ? want : 'Category cleared'); open(idx); }
+  });
   $('lb').classList.add('on');
 }
 
@@ -649,7 +691,9 @@ function toast(msg){
 }
 
 async function save(p, patch){
-  const before = { status: p.status, favourite: p.favourite, posted_at: p.posted_at };
+  const before = { status: p.status, favourite: p.favourite, posted_at: p.posted_at,
+                   category: p.category, marked_by: p.marked_by, marked_at: p.marked_at };
+  patch = Object.assign({}, patch, { marked_by: ME.name, marked_at: new Date().toISOString() });
   Object.assign(p, patch);
   const { error } = await sb.from('gallery_photos').update(patch).eq('id', p.id);
   if (error) { Object.assign(p, before); toast('Did not save'); return false; }
