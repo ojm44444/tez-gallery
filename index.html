@@ -1349,6 +1349,9 @@ function prepShare(list){
   const k = keyOf(list);
   if (!list.length || ready.key === k || ready.busy) return;
   if (!navigator.canShare) return;
+  // Fetching ahead is for the common case of a few photos. Twenty of them is
+  // 15MB of someone's data spent before they have asked for anything.
+  if (list.length > 8) { ready = { key:'', files:null, busy:false }; return; }
   ready = { key:k, files:null, busy:true };
   fetchFiles(list).then(f => { ready = { key:k, files:f, busy:false }; })
                   .catch(() => { ready = { key:'', files:null, busy:false }; });
