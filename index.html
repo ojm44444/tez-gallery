@@ -13,14 +13,17 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <style>
   :root{
-    --bg:#0d0e10;
-    --panel:#17191d;
-    --line:#26292f;
-    --text:#f2f3f5;
+    --bg:#0b0c0e;
+    --panel:#15171b;
+    --panel2:#1c1f24;
+    --line:#262a31;
+    --text:#f4f5f7;
     --dim:#8d939d;
+    --ink:#f4f5f7;
     --accent:#6ee7a8;
     --warn:#ffb86b;
     --pad:14px;
+    --r:16px;
   }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;padding:0;background:var(--bg);color:var(--text)}
@@ -30,88 +33,96 @@
     overscroll-behavior-y:contain;
   }
   header{
-    position:sticky;top:0;z-index:20;background:rgba(13,14,16,.94);
-    backdrop-filter:saturate(140%) blur(12px);
-    padding:calc(env(safe-area-inset-top) + 12px) var(--pad) 0;
+    position:sticky;top:0;z-index:20;background:rgba(11,12,14,.92);
+    backdrop-filter:saturate(140%) blur(14px);
+    padding:calc(env(safe-area-inset-top) + 10px) var(--pad) 0;
+    border-bottom:1px solid transparent;
   }
-  .titlerow{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
-  h1{font-size:19px;font-weight:650;margin:0;letter-spacing:-.01em}
+  header.stuck{border-bottom-color:var(--line)}
+  .titlerow{display:flex;align-items:center;justify-content:space-between;gap:10px}
+  h1{font-size:21px;font-weight:700;margin:0;letter-spacing:-.02em}
   .count{font-size:13px;color:var(--dim);white-space:nowrap}
-  /* Owen, 9 Dec 2026: "you can't see what's a folder, what's not, what's been
-     posted before, what hasn't." Underlined text in a row all looked the same,
-     so every state is now a shape: a filled pill for the tab you are on, a card
-     for an album, a worded label on a photo. */
+  .hbtns{display:flex;align-items:center;gap:8px;flex:0 0 auto}
+  .hbtn{
+    background:var(--panel2);border:1px solid var(--line);color:var(--text);
+    font:inherit;font-size:14px;font-weight:600;padding:0 14px;height:36px;
+    border-radius:999px;cursor:pointer;display:flex;align-items:center;gap:7px;
+  }
+  .hbtn:active{background:#23272e}
+  .hbtn.on{background:var(--accent);border-color:var(--accent);color:#10231a}
+  .hbtn.ico{width:36px;padding:0;justify-content:center;font-size:17px;line-height:1}
+
+  /* Owen, 9 and 16 Dec 2026: "the UI is too ugly", then "improve the UI and phone
+     capabilities". Before this there were FOUR scrolling toolbars stacked on a
+     phone before a single photo showed, each cutting words in half. There is now
+     one row of filters and everything else lives behind the ... button. */
   .tabs{display:flex;gap:7px;overflow-x:auto;margin-top:12px;padding-bottom:12px;scrollbar-width:none}
   .tabs::-webkit-scrollbar{display:none}
   .tab{
     flex:0 0 auto;background:none;border:0;margin:0;
-    padding:8px 11px;border-radius:999px;min-height:38px;
-    color:var(--dim);font:inherit;font-size:14px;font-weight:550;cursor:pointer;
+    padding:8px 13px;border-radius:999px;min-height:36px;
+    color:var(--dim);font:inherit;font-size:14px;font-weight:600;cursor:pointer;
     display:flex;align-items:center;gap:6px;white-space:nowrap;
   }
-  .tab[aria-selected="true"]{background:var(--accent);border-color:var(--accent);color:#10231a;font-weight:650}
+  .tab[aria-selected="true"]{background:var(--accent);color:#10231a}
   .tab .n{font-size:12px;color:var(--dim);font-weight:600}
   .tab[aria-selected="true"] .n{color:#10231a;opacity:.72}
-  .src .n{font-size:11px;color:var(--accent);margin-left:4px;font-weight:600}
-  .sourcebar{display:flex;gap:8px;overflow-x:auto;padding:10px var(--pad) 12px;scrollbar-width:none;border-bottom:1px solid var(--line)}
-  .sourcebar::-webkit-scrollbar{display:none}
-  .src{
-    flex:0 0 auto;background:none;border:0;color:var(--dim);
-    font:inherit;font-size:13px;padding:6px 9px;border-radius:7px;cursor:pointer;
-  }
-  .src[aria-pressed="true"]{color:var(--text);border-color:#3d424b;background:#1f2228}
 
-  .albumbar{display:flex;gap:7px;padding:10px var(--pad) 2px;overflow-x:auto;scrollbar-width:none}
-  .albumbar::-webkit-scrollbar{display:none}
   .addbox{display:none;gap:8px;padding:10px var(--pad)}
   .addbox.on{display:flex}
   .addbox input{
     flex:1;min-width:0;background:var(--panel);border:1px solid var(--line);color:var(--text);
-    font:inherit;font-size:14px;padding:11px 12px;border-radius:9px;
+    font:inherit;font-size:14px;padding:12px 13px;border-radius:11px;
   }
   .addbox input::placeholder{color:var(--dim)}
-  .addgo{background:var(--accent);border:0;color:#10231a;font:inherit;font-size:14px;font-weight:650;
-    padding:11px 18px;border-radius:9px;cursor:pointer}
-  .addx{background:none;border:0;color:var(--dim);font-size:22px;line-height:1;cursor:pointer;padding:0 4px}
-  .collapse{
-    flex:0 0 auto;background:none;border:0;color:var(--dim);
-    font:inherit;font-size:13px;font-weight:550;padding:9px 8px;border-radius:9px;
-    min-height:38px;cursor:pointer;white-space:nowrap;
-  }
-  #selStart{background:var(--panel);border:1px solid var(--line);color:var(--text);padding:9px 14px}
-  /* An album is a card with a cover, not a grey strip. It is no longer sticky:
-     stuck to the top it sat underneath the page header and got cut in half. */
-  .album{margin:22px 0 0}
+  .addgo{background:var(--accent);border:0;color:#10231a;font:inherit;font-size:14px;font-weight:700;
+    padding:12px 18px;border-radius:11px;cursor:pointer}
+  .addx{background:none;border:0;color:var(--dim);font-size:24px;line-height:1;cursor:pointer;padding:0 4px}
+
+  /* An album is a photograph you can read a name off, not a grey strip with a
+     34px stamp on it. Shut, it is a cover; open, it shrinks to a heading so the
+     photos themselves get the screen. */
+  .album{margin:0 0 14px}
   .banner{
-    width:100%;display:flex;align-items:center;gap:10px;background:none;
-    border:0;border-radius:0;color:var(--text);
-    font:inherit;text-align:left;margin:0 var(--pad) 7px;width:calc(100% - var(--pad)*2);
-    padding:2px 0;cursor:pointer;
+    position:relative;display:block;width:calc(100% - var(--pad)*2);margin:0 var(--pad);
+    padding:0;border:0;background:var(--panel);color:var(--text);font:inherit;text-align:left;
+    border-radius:var(--r);overflow:hidden;cursor:pointer;
   }
-  .banner .cover{
-    flex:0 0 auto;width:34px;height:34px;border-radius:8px;overflow:hidden;
-    background:#1f2228;display:grid;place-items:center;color:var(--dim);font-size:16px;
-  }
+  .banner .cover{display:block;width:100%;aspect-ratio:16/9;background:#1f2228;overflow:hidden}
   .banner .cover img{width:100%;height:100%;object-fit:cover;display:block}
-  .banner .bname{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
-  .banner .t{font-size:15px;font-weight:650;display:flex;align-items:center;gap:7px;
-    overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .banner .s{font-size:12px;color:var(--dim);font-weight:450}
-  .banner .s .left{color:var(--accent);font-weight:650}
-  .banner .chev{flex:0 0 auto;color:var(--dim);font-size:12px;width:14px;text-align:center;transition:transform .15s}
-  .album.shut .banner .chev{transform:rotate(-90deg)}
+  .banner .shade{position:absolute;inset:0;
+    background:linear-gradient(to top,rgba(0,0,0,.82) 0%,rgba(0,0,0,.35) 42%,rgba(0,0,0,0) 72%)}
+  .banner .bname{position:absolute;left:14px;right:14px;bottom:12px;display:flex;flex-direction:column;gap:3px}
+  .banner .t{font-size:18px;font-weight:700;letter-spacing:-.01em;display:flex;align-items:center;gap:8px;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-shadow:0 1px 10px rgba(0,0,0,.6)}
+  .banner .s{font-size:13px;color:#d7dade;font-weight:500;text-shadow:0 1px 8px rgba(0,0,0,.6)}
+  .banner .s .left{color:var(--accent);font-weight:700}
+  .banner .chev{display:none}
+  .album:not(.shut) .banner .chev{display:grid}
+  /* open: the cover collapses to a heading row */
+  .album:not(.shut) .banner{background:none;border-radius:0;margin-bottom:8px}
+  .album:not(.shut) .banner .cover{width:38px;height:38px;aspect-ratio:auto;border-radius:10px;
+    display:inline-block;vertical-align:middle;margin-right:11px}
+  .album:not(.shut) .banner .shade{display:none}
+  .album:not(.shut) .banner .bname{position:static;display:inline-flex;vertical-align:middle;
+    width:calc(100% - 92px);left:auto;right:auto;bottom:auto}
+  .album:not(.shut) .banner .t{font-size:16px;text-shadow:none}
+  .album:not(.shut) .banner .s{font-size:12px;color:var(--dim);text-shadow:none}
+  .album:not(.shut) .banner .chev{position:absolute;right:0;top:9px;width:20px;height:20px;
+    place-items:center;background:none;color:var(--dim);font-size:11px}
   .banner .who{
-    flex:0 0 auto;font-size:10px;font-weight:650;letter-spacing:.04em;text-transform:uppercase;
-    color:var(--warn);border:1px solid rgba(255,184,107,.45);border-radius:999px;padding:2px 7px;
+    flex:0 0 auto;font-size:10px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;
+    color:var(--warn);border:1px solid rgba(255,184,107,.5);border-radius:999px;padding:2px 7px;
+    background:rgba(0,0,0,.35);
   }
   .album.shut .grid{display:none}
-  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;padding:0 var(--pad)}
+  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:3px;padding:0 var(--pad)}
   .grid .cell:first-child{border-top-left-radius:12px}
   .grid .cell:nth-child(3){border-top-right-radius:12px}
   @media(min-width:620px){.grid{grid-template-columns:repeat(3,1fr)}}
   @media(min-width:900px){.grid{grid-template-columns:repeat(4,1fr)}}
   @media(min-width:1200px){.grid{grid-template-columns:repeat(5,1fr)}}
-  .cell{position:relative;aspect-ratio:1;background:var(--panel);overflow:hidden;cursor:pointer}
+  .cell{position:relative;aspect-ratio:1;background:var(--panel);overflow:hidden;cursor:pointer;border-radius:4px}
   .cell img{width:100%;height:100%;object-fit:cover;display:block;opacity:0;transition:opacity .25s}
   .cell img.on{opacity:1}
   .cell.posted img{opacity:.42}
@@ -131,6 +142,7 @@
     background:rgba(242,243,245,.55);pointer-events:none}
   .cell .fail{position:absolute;inset:0;display:grid;place-items:center;font-size:11px;color:var(--dim);padding:8px;text-align:center}
   .cell.pick{outline:3px solid var(--accent);outline-offset:-3px}
+  .cell.pick img{opacity:.72}
   .cell .num{position:absolute;right:6px;top:6px;min-width:22px;height:22px;padding:0 5px;border-radius:11px;
     background:var(--accent);color:#10231a;font-size:12px;font-weight:700;display:grid;place-items:center;pointer-events:none}
   .cell .vid{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:42px;height:42px;
@@ -142,7 +154,8 @@
   .selbar::-webkit-scrollbar{display:none}
   .selbtn{flex:0 0 auto;background:var(--panel);border:1px solid var(--line);color:var(--text);
     font:inherit;font-size:13px;font-weight:550;padding:11px 13px;border-radius:9px;cursor:pointer}
-  .selbtn.go{background:var(--accent);border-color:var(--accent);color:#10231a;font-weight:650}
+  .selbtn.go{background:var(--accent);border-color:var(--accent);color:#10231a;font-weight:700}
+  .selbtn.out{border-color:var(--accent);color:var(--accent);font-weight:700}
   .selcount{flex:0 0 auto;align-self:center;color:var(--dim);font-size:13px;padding-right:2px;
     white-space:nowrap;min-width:118px}
   .picked{display:flex;gap:7px;overflow-x:auto;padding:10px var(--pad) 2px;scrollbar-width:none}
@@ -172,16 +185,19 @@
   .lb{position:fixed;inset:0;z-index:50;background:#000;display:none;flex-direction:column}
   .lb.on{display:flex}
   .lb .pic{flex:1;min-height:0;display:grid;place-items:center;padding:env(safe-area-inset-top) 0 0}
-  .lb .pic img{max-width:100%;max-height:100%;object-fit:contain}
+  .lb .pic img{max-width:100%;max-height:100%;object-fit:contain;
+    transform-origin:center center;touch-action:none;will-change:transform}
+  .lb.zoomed .nav{display:none}
   .lb .meta{padding:10px var(--pad) 2px;font-size:13px;color:var(--dim);display:flex;justify-content:space-between;gap:12px}
   .lb .meta .name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .acts{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:10px var(--pad) calc(env(safe-area-inset-bottom) + 14px)}
+  .acts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:10px var(--pad) calc(env(safe-area-inset-bottom) + 14px)}
   .act{
     background:var(--panel);border:1px solid var(--line);color:var(--text);
     font:inherit;font-size:13px;font-weight:550;padding:13px 4px;border-radius:10px;cursor:pointer;
     display:flex;flex-direction:column;align-items:center;gap:5px;
   }
-  .act .ic{font-size:17px;line-height:1}
+  .act .ic{display:grid;place-items:center}
+  .act .ic svg{width:21px;height:21px}
   .act.on{border-color:var(--accent);color:var(--accent)}
   .act.on.amber{border-color:var(--warn);color:var(--warn)}
   .lb .close{position:absolute;top:calc(env(safe-area-inset-top) + 8px);right:10px;z-index:2;
@@ -209,13 +225,58 @@
   .catbar{display:flex;gap:16px;overflow-x:auto;padding:0 14px 10px;-webkit-overflow-scrolling:touch}
 .catbar:empty{display:none}
 .cat{flex:0 0 auto;border:0;background:none;color:var(--dim);font:inherit;font-size:14px;padding:4px 2px;cursor:pointer}
-.cat.on{color:var(--ink);font-weight:600;box-shadow:inset 0 -2px 0 var(--accent)}
+.cat.on{color:var(--ink);font-weight:650;box-shadow:inset 0 -2px 0 var(--accent)}
 .tagger{margin:2px 14px 0;font-size:13px;color:var(--dim)}
 .tagger:empty{display:none}
 .lbcats{display:flex;gap:8px;flex-wrap:wrap;margin:10px 14px 0}
 .lbcat{border:1px solid var(--line);background:none;color:var(--dim);font:inherit;font-size:13px;padding:5px 11px;border-radius:999px;cursor:pointer}
-.lbcat.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.lbcat.on{background:var(--accent);border-color:var(--accent);color:#10231a;font-weight:650}
 .binnote{margin:2px 14px 14px;font-size:14px;line-height:1.5;color:var(--dim)}
+
+  /* The camera, always within thumb reach. Owen's brief: "upload from the phone
+     camera on the night". */
+  .fab{
+    position:fixed;right:16px;bottom:calc(env(safe-area-inset-bottom) + 18px);z-index:35;
+    width:58px;height:58px;border-radius:50%;border:0;cursor:pointer;
+    background:var(--accent);color:#0c1f16;
+    box-shadow:0 8px 28px rgba(0,0,0,.55);display:grid;place-items:center;
+  }
+  .fab svg{width:26px;height:26px}
+  .fab:active{transform:scale(.94)}
+  body.selecting .fab,body.sheeting .fab{display:none}
+
+  /* one menu instead of a row of half-cut buttons */
+  .menu{position:fixed;inset:0;z-index:58;display:none}
+  .menu.on{display:block}
+  .menu .scrim{position:absolute;inset:0;background:rgba(0,0,0,.55);backdrop-filter:blur(2px)}
+  .menu .card{
+    position:absolute;left:10px;right:10px;bottom:10px;
+    background:var(--panel);border:1px solid var(--line);border-radius:20px;overflow:hidden;
+    padding-bottom:env(safe-area-inset-bottom);
+  }
+  .menu button{
+    display:flex;align-items:center;gap:13px;width:100%;background:none;border:0;
+    border-bottom:1px solid var(--line);color:var(--text);font:inherit;font-size:16px;
+    padding:17px 18px;text-align:left;cursor:pointer;
+  }
+  .menu button:last-child{border-bottom:0}
+  .menu button:active{background:var(--panel2)}
+  .menu button .mi{width:22px;display:grid;place-items:center;color:var(--dim);flex:0 0 auto}
+  .menu button .mi svg{width:20px;height:20px}
+  .menu button .sub{display:block;font-size:13px;color:var(--dim);margin-top:3px}
+
+  .pull{position:fixed;left:50%;top:0;transform:translateX(-50%);z-index:19;
+    color:var(--dim);font-size:13px;padding:8px 14px;opacity:0;transition:opacity .15s;pointer-events:none}
+  .pull.on{opacity:1}
+
+  @media(min-width:760px){
+    header,.catbar{max-width:1180px;margin-left:auto;margin-right:auto}
+    #albums,.binnote{max-width:1180px;margin-left:auto;margin-right:auto}
+    .banner .cover{aspect-ratio:auto;height:230px}
+    .album:not(.shut) .banner .cover{height:38px}
+    .acts,.lb .meta,.lbcats{max-width:760px;margin-left:auto;margin-right:auto}
+    .lines,.sheethead,.sheetsub{max-width:760px;margin-left:auto;margin-right:auto;width:100%}
+  }
   .gate{position:fixed;inset:0;z-index:70;background:var(--bg);display:none;
     flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:32px 24px;text-align:center}
   .gate.on{display:flex}
@@ -229,25 +290,41 @@
 </head>
 <body>
 
-<header>
+<header id="hdr">
   <div class="titlerow">
     <h1>TEZ Photos</h1>
-    <span class="count" id="count"></span>
+    <div class="hbtns">
+      <button class="hbtn" id="selStart">Select</button>
+      <button class="hbtn ico" id="moreBtn" aria-label="More">&#8943;</button>
+    </div>
   </div>
   <div class="tabs" id="tabs" role="tablist"></div>
 </header>
-<div class="sourcebar" id="sources"></div>
+<div class="pull" id="pull">Pull to refresh</div>
 <div class="catbar" id="catbar"></div>
 
-<div class="albumbar">
-  <button class="collapse" id="selStart">Select</button>
-  <button class="collapse" id="addPhone">Add from phone</button>
-  <button class="collapse" id="openCopy">Captions</button>
-  <button class="collapse" id="addFolder">Add a Drive folder</button>
-  <button class="collapse" id="collapseAll">Collapse all</button>
-  <button class="collapse" id="getApp" style="display:none">Put it on my home screen</button>
-</div>
 <input id="upFile" type="file" accept="image/*,video/*" multiple style="display:none">
+<input id="upCam" type="file" accept="image/*,video/*" capture="environment" style="display:none">
+
+<button class="fab" id="fabCam" aria-label="Add a photo from this phone">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+       stroke-linecap="round" stroke-linejoin="round">
+    <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
+    <circle cx="12" cy="13" r="4"/>
+  </svg>
+</button>
+
+<div class="menu" id="menu">
+  <div class="scrim" id="menuScrim"></div>
+  <div class="card">
+    <button id="mCam"><span class="mi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg></span><span>Take a photo<span class="sub">Straight into the album, on the night</span></span></button>
+    <button id="mLib"><span class="mi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.6"/><path d="m21 15-5-5L5 21"/></svg></span><span>Add from this phone<span class="sub">Pick from the camera roll</span></span></button>
+    <button id="openCopy"><span class="mi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></span><span>Captions</span></button>
+    <button id="addFolder"><span class="mi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/><path d="M12 11v6M9 14h6"/></svg></span><span>Add a Drive folder</span></button>
+    <button id="collapseAll"><span class="mi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></span><span>Collapse all</span></button>
+    <button id="getApp" style="display:none"><span class="mi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg></span><span>Put it on my home screen</span></button>
+  </div>
+</div>
 <div class="addbox" id="addBox">
   <input id="addLink" type="url" inputmode="url" autocomplete="off" placeholder="Paste the Google Drive folder link">
   <button class="addgo" id="addGo">Add</button>
@@ -270,11 +347,12 @@
   <div class="tagger" id="lbWho"></div>
   <div class="lbcats" id="lbCats"></div>
   <div class="acts">
-    <button class="act" id="aPost"><span class="ic">&#10003;</span><span>Posted</span></button>
-    <button class="act" id="aFav"><span class="ic">&#9733;</span><span>Favourite</span></button>
-    <button class="act amber" id="aArch"><span class="ic">&#8595;</span><span>Not for feed</span></button>
-    <button class="act" id="aOpen"><span class="ic">&#8599;</span><span>Original</span></button>
-    <button class="act" id="aDel"><span class="ic">&#128465;</span><span>Delete</span></button>
+    <button class="act" id="aPost"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span><span>Posted</span></button>
+    <button class="act" id="aFav"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.8 6.2 20.9l1.1-6.5L2.6 9.8l6.5-.9z"/></svg></span><span>Favourite</span></button>
+    <button class="act amber" id="aArch"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12"/><path d="m7 11 5 5 5-5"/><path d="M4 20h16"/></svg></span><span>Not for feed</span></button>
+    <button class="act" id="aShare"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="m8 8 4-4 4 4"/><path d="M4 14v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/></svg></span><span>Share</span></button>
+    <button class="act" id="aOpen"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M21 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5"/></svg></span><span>Original</span></button>
+    <button class="act" id="aDel"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg></span><span>Delete</span></button>
   </div>
 </div>
 
@@ -289,6 +367,7 @@
 
 <div class="selbar" id="selBar">
   <span class="selcount" id="selCount"></span>
+  <button class="selbtn out" id="selShare">Share</button>
   <button class="selbtn go" id="selPost">Make a post</button>
   <button class="selbtn" id="selPosted">Posted</button>
   <button class="selbtn" id="selFav">Favourite</button>
@@ -483,7 +562,7 @@ async function load(){
   const { data: sr } = await sb.from('gallery_sources').select('id,name,kind,drive_folder_id').order('id');
   sources = sr || [];
   findTwins();
-  drawTabs(); drawSources(); draw();
+  drawTabs(); draw();
 }
 
 // Owen, 14 Dec 2026: "it would be good if they're all collapsed, actually, until
@@ -527,26 +606,6 @@ function drawCats(){
   $('catbar').querySelectorAll('.cat').forEach(b => b.onclick = () => { cat = b.dataset.c; draw(); });
 }
 
-function drawSources(){
-  if (!sources.length) return;
-  const newest = s => {
-    let best = '';
-    for (const p of photos) if (p.source_id === s.id && p.taken_at > best) best = p.taken_at;
-    return best;
-  };
-  const used = sources.filter(s => photos.some(p => p.source_id === s.id))
-                      .sort((a,b) => newest(b).localeCompare(newest(a)));
-  if (used.length < 2) { $('sources').style.display = 'none'; return; }
-  const all = `<button class="src" data-s="0" aria-pressed="${source===0}">All albums</button>`;
-  $('sources').innerHTML = all + used.map(s => {
-    const left = photos.filter(p => p.source_id === s.id && p.status === 'new').length;
-    return `<button class="src" data-s="${s.id}" aria-pressed="${source===s.id}">${s.name}${left?` <span class="n">${left}</span>`:''}</button>`;
-  }).join('');
-  $('sources').querySelectorAll('.src').forEach(b => b.onclick = () => {
-    source = +b.dataset.s; drawSources(); draw();
-  });
-}
-
 function noPreview(img){
   const cell = img.parentNode;
   if (!cell) return;
@@ -588,7 +647,6 @@ function cellHtml(p, i){
 function draw(){
   drawCats();
   const picked = pickedNow();
-  $('count').textContent = picked.length + (picked.length === 1 ? ' photo' : ' photos');
   // Say plainly, in the bin itself, that nothing has gone from Drive yet.
   const nb = $('binNote');
   if (nb){
@@ -626,7 +684,8 @@ function draw(){
     const cells = shut ? '' : mine.map(p => cellHtml(p, view.push(p) - 1)).join('');
     html += `<section class="album ${shut?'shut':''}" data-a="${a.id}">
         <button class="banner" data-a="${a.id}">
-          <span class="cover">${cover ? `<img src="${cover}" alt="" onerror="this.remove()">` : '&#9633;'}</span>
+          <span class="cover">${cover ? `<img src="${cover}" alt="" loading="lazy" onerror="this.remove()">` : '&#9633;'}</span>
+          <span class="shade"></span>
           <span class="bname">
             <span class="t">${esc(a.name)}${a.kind === 'theirs' ? '<span class="who">theirs</span>' : ''}</span>
             <span class="s">${mine.length} photo${mine.length===1?'':'s'}${left ? ` &middot; <span class="left">${left} to post</span>` : ''}</span>
@@ -641,16 +700,21 @@ function draw(){
   $('albums').querySelectorAll('.banner').forEach(b => b.onclick = () => {
     toggleShut(+b.dataset.a); draw();
   });
-  $('albums').querySelectorAll('.cell').forEach(c => c.onclick = () => {
-    if (selMode) tapPick(+c.dataset.i); else open(+c.dataset.i);
+  $('albums').querySelectorAll('.cell').forEach(c => {
+    c.onclick = () => { if (selMode) tapPick(+c.dataset.i); else open(+c.dataset.i); };
+    wireHold(c);
   });
-  $('collapseAll').textContent = allShut() ? 'Open all' : 'Collapse all';
+  const ca = $('collapseAll');
+  if (ca) ca.querySelector('span:last-child').textContent = allShut() ? 'Open all' : 'Collapse all';
 }
 
 function open(i){
   idx = i;
   const p = view[idx];
   if (!p) return;
+  $('aShare').style.display = canShareHere() ? '' : 'none';
+  resetZoom();
+  prepShare([p]);
   const vid = p.kind === 'video';
   const own = vid && p.file_path;
   $('lbImg').style.display = vid ? 'none' : '';
@@ -779,6 +843,7 @@ function esc(t){
 }
 
 $('openCopy').onclick = async () => {
+  shutMenu();
   $('copySheet').classList.add('on');
   if (!lines.length) await loadCopy();
 };
@@ -879,6 +944,7 @@ async function finishPendingFolder(){
 }
 
 $('addFolder').onclick = () => {
+  shutMenu();
   $('addBox').classList.toggle('on');
   if ($('addBox').classList.contains('on')) $('addLink').focus();
 };
@@ -921,11 +987,16 @@ function picks(){
 
 function drawSel(){
   $('selBar').classList.toggle('on', selMode);
-  $('selStart').textContent = selMode ? 'Stop selecting' : 'Select';
+  document.body.classList.toggle('selecting', selMode);
+  $('selStart').textContent = selMode ? 'Done' : 'Select';
+  $('selStart').classList.toggle('on', selMode);
   $('selCount').textContent = sel.length
     ? sel.length + (sel.length === 1 ? ' photo' : ' photos')
     : 'Tap the ones you want';
+  $('selShare').style.display = canShareHere() ? '' : 'none';
   document.body.style.paddingBottom = selMode ? '76px' : '';
+  // get the real files in hand while he is still choosing, so Share is instant
+  if (selMode && sel.length) prepShare(picks());
 }
 
 function tapPick(i){
@@ -970,6 +1041,11 @@ $('getApp').onclick = async () => {
 // An iPhone never fires that event, so offer it there by how the browser looks.
 if (!standalone && /iPhone|iPad|iPod/.test(navigator.userAgent)) $('getApp').style.display = '';
 
+$('selShare').onclick = () => {
+  if (!sel.length){ toast('Tap a few photos first'); return; }
+  doShare(picks(), '');
+};
+$('aShare').onclick = () => { const p = view[idx]; if (p) doShare([p], ''); };
 $('selPosted').onclick = () => bulk({ status:'posted', posted_at:new Date().toISOString() }, 'marked posted');
 $('selFav').onclick    = () => bulk({ favourite:true }, 'favourited');
 $('selArch').onclick   = () => bulk({ status:'archived' }, 'moved to not for feed');
@@ -982,11 +1058,16 @@ let chosenCopy = null;
 $('selPost').onclick = async () => {
   if (!sel.length){ toast('Tap a few photos first'); return; }
   chosenCopy = null;
+  prepShare(picks());
   if (!lines.length) await loadCopy();
   drawPost();
   $('postSheet').classList.add('on');
+  document.body.classList.add('sheeting');
 };
-$('postClose').onclick = () => $('postSheet').classList.remove('on');
+$('postClose').onclick = () => {
+  $('postSheet').classList.remove('on');
+  document.body.classList.remove('sheeting');
+};
 
 function drawPost(){
   const chosen = picks();
@@ -994,9 +1075,15 @@ function drawPost(){
   let h = '<div class="picked">' + chosen.map((p,i) =>
     `<div class="p"><img src="${thumb(p)}" alt=""><b>${i+1}</b></div>`).join('') + '</div>';
 
+  if (canShareHere()){
+    h += '<div class="rowbtns"><button class="go" id="pShare">Send these to Instagram</button></div>';
+    h += '<div class="hint">Opens your phone\u2019s share sheet with all ' + chosen.length +
+         ' photos in this order. Pick Instagram, or save them to your camera roll.</div>';
+  }
   h += '<div class="saves">' + chosen.map((p,i) =>
     `<a href="${fileUrl(p)}" target="_blank" rel="noopener">Save ${i+1}</a>`).join('') + '</div>';
-  h += '<div class="hint">Tap each one to save it to your phone, then open Instagram and pick them in that order.</div>';
+  if (!canShareHere())
+    h += '<div class="hint">Tap each one to save it to your phone, then open Instagram and pick them in that order.</div>';
 
   if (chosenCopy){
     h += '<div class="chosen">' + esc([chosenCopy.copy, chosenCopy.description].filter(Boolean).join('\n\n')) + '</div>';
@@ -1017,6 +1104,8 @@ function drawPost(){
   $('postBody').querySelectorAll('.line').forEach(b => b.onclick = () => {
     chosenCopy = lines[+b.dataset.c]; drawPost();
   });
+  const sh = $('pShare');
+  if (sh) sh.onclick = () => doShare(picks(), chosenCopy ? chosenCopy.copy : '');
   const c = $('pCopy'), sw = $('pSwap');
   if (c) c.onclick = () => {
     const t = [chosenCopy.copy, chosenCopy.description].filter(Boolean).join('\n\n');
@@ -1082,11 +1171,15 @@ async function uploadOne(file){
   if (error) throw error;
 }
 
-$('addPhone').onclick = () => $('upFile').click();
+// The camera button goes straight to the camera roll; the menu offers the
+// camera itself. Both end up in the same upload.
+$('fabCam').onclick = () => $('upFile').click();
+$('mLib').onclick = () => { shutMenu(); $('upFile').click(); };
+$('mCam').onclick = () => { shutMenu(); $('upCam').click(); };
 
-$('upFile').onchange = async () => {
-  const files = Array.from($('upFile').files || []);
-  $('upFile').value = '';
+async function tookFiles(input){
+  const files = Array.from(input.files || []);
+  input.value = '';
   if (!files.length) return;
   let done = 0, bad = 0;
   $('bar').style.width = '2%';
@@ -1099,9 +1192,12 @@ $('upFile').onchange = async () => {
   setTimeout(() => { $('bar').style.width = '0'; }, 500);
   await load();
   toast(bad ? (files.length - bad) + ' added, ' + bad + ' failed' : files.length + ' added');
-};
+}
+$('upFile').onchange = () => tookFiles($('upFile'));
+$('upCam').onchange  = () => tookFiles($('upCam'));
 
 $('collapseAll').onclick = () => {
+  shutMenu();
   const close = !allShut();
   for (const a of shownAlbums()) shut[a.id] = close ? true : false;
   saveShut(); draw();
@@ -1115,13 +1211,210 @@ document.addEventListener('keydown', e => {
   if (e.key === 'ArrowRight') step(1);
 });
 let sx = null;
-$('lb').addEventListener('touchstart', e => sx = e.touches[0].clientX, {passive:true});
+$('lb').addEventListener('touchstart', e => {
+  sx = (zm.s > 1.02 || e.touches.length > 1) ? null : e.touches[0].clientX;
+}, {passive:true});
 $('lb').addEventListener('touchend', e => {
-  if (sx === null) return;
+  if (sx === null || zm.s > 1.02) return;
   const dx = e.changedTouches[0].clientX - sx;
   if (Math.abs(dx) > 55) step(dx < 0 ? 1 : -1);
   sx = null;
 }, {passive:true});
+
+
+// ---- pinch, and double tap, to look closer --------------------------------
+const zm = { s:1, x:0, y:0 };
+function applyZoom(){
+  const el = $('lbImg');
+  el.style.transform = 'translate(' + zm.x + 'px,' + zm.y + 'px) scale(' + zm.s + ')';
+  $('lb').classList.toggle('zoomed', zm.s > 1.02);
+}
+function resetZoom(){ zm.s = 1; zm.x = 0; zm.y = 0; applyZoom(); }
+function clampZoom(){
+  const el = $('lbImg'), r = el.getBoundingClientRect();
+  const mx = Math.max(0, (r.width  - el.clientWidth ) / 2);
+  const my = Math.max(0, (r.height - el.clientHeight) / 2);
+  zm.x = Math.min(mx, Math.max(-mx, zm.x));
+  zm.y = Math.min(my, Math.max(-my, zm.y));
+}
+
+(function(){
+  const stage = document.querySelector('.lb .pic');
+  if (!stage) return;
+  const pts = new Map();
+  let base = null, lastTap = 0;
+  const dist = a => Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y);
+  const mid  = a => ({ x:(a[0].x + a[1].x)/2, y:(a[0].y + a[1].y)/2 });
+
+  stage.addEventListener('pointerdown', e => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    pts.set(e.pointerId, { x:e.clientX, y:e.clientY });
+    const a = [...pts.values()];
+    if (a.length === 2) base = { d:dist(a), m:mid(a), s:zm.s, x:zm.x, y:zm.y };
+    else if (a.length === 1 && zm.s > 1.02) base = { one:true, x:zm.x, y:zm.y, px:e.clientX, py:e.clientY };
+  });
+
+  stage.addEventListener('pointermove', e => {
+    if (!pts.has(e.pointerId)) return;
+    pts.set(e.pointerId, { x:e.clientX, y:e.clientY });
+    const a = [...pts.values()];
+    if (a.length === 2 && base && !base.one){
+      const m = mid(a);
+      zm.s = Math.min(5, Math.max(1, base.s * (dist(a) / base.d)));
+      zm.x = base.x + (m.x - base.m.x);
+      zm.y = base.y + (m.y - base.m.y);
+      clampZoom(); applyZoom();
+      e.preventDefault();
+    } else if (a.length === 1 && base && base.one){
+      zm.x = base.x + (e.clientX - base.px);
+      zm.y = base.y + (e.clientY - base.py);
+      clampZoom(); applyZoom();
+      e.preventDefault();
+    }
+  });
+
+  const up = e => {
+    pts.delete(e.pointerId);
+    if (pts.size < 2) base = pts.size === 1 && zm.s > 1.02
+      ? { one:true, x:zm.x, y:zm.y, px:[...pts.values()][0].x, py:[...pts.values()][0].y } : null;
+    if (zm.s <= 1.02) resetZoom();
+  };
+  ['pointerup','pointercancel','pointerleave'].forEach(ev => stage.addEventListener(ev, up));
+
+  // two quick taps: in, and out again
+  stage.addEventListener('click', e => {
+    const now = Date.now();
+    if (now - lastTap < 300){
+      if (zm.s > 1.02) resetZoom();
+      else {
+        const r = $('lbImg').getBoundingClientRect();
+        zm.s = 2.5;
+        zm.x = (r.left + r.width/2  - e.clientX) * 1.5;
+        zm.y = (r.top  + r.height/2 - e.clientY) * 1.5;
+        clampZoom(); applyZoom();
+      }
+    }
+    lastTap = now;
+  });
+})();
+
+// ---- Phone things ---------------------------------------------------------
+// Owen, 16 Dec 2026: "improve the UI and phone capabilities". What a phone can
+// do that a laptop cannot: hand a photo straight to Instagram, start the camera,
+// hold a picture to pick it, pull the page to refresh it.
+
+function shutMenu(){ $('menu').classList.remove('on'); document.body.classList.remove('sheeting'); }
+$('moreBtn').onclick   = () => { $('menu').classList.add('on'); document.body.classList.add('sheeting'); };
+$('menuScrim').onclick = shutMenu;
+
+addEventListener('scroll', () => {
+  $('hdr').classList.toggle('stuck', scrollY > 4);
+}, { passive:true });
+
+// ---- hand the real files to Instagram, WhatsApp, anywhere -----------------
+// Safari only allows the share sheet while the tap is still "live", and
+// downloading a 4MB photo takes longer than that. So the files are fetched the
+// moment the photos are chosen and the button shares what is already in hand.
+let ready = { key:'', files:null, busy:false };
+const keyOf = list => list.map(p => p.id).join(',');
+
+async function fetchFiles(list){
+  const out = [];
+  for (const p of list){
+    const u = fileUrl(p);
+    if (!u) continue;
+    const r = await fetch(u);
+    if (!r.ok) continue;
+    const b = await r.blob();
+    let name = (p.title || ('tez-' + p.id)).replace(/[^A-Za-z0-9._-]/g, '_');
+    if (!/\.[A-Za-z0-9]{2,4}$/.test(name)) name += (b.type.indexOf('video') === 0 ? '.mp4' : '.jpg');
+    out.push(new File([b], name, { type: b.type || 'image/jpeg' }));
+  }
+  return out;
+}
+
+function prepShare(list){
+  const k = keyOf(list);
+  if (!list.length || ready.key === k || ready.busy) return;
+  if (!navigator.canShare) return;
+  ready = { key:k, files:null, busy:true };
+  fetchFiles(list).then(f => { ready = { key:k, files:f, busy:false }; })
+                  .catch(() => { ready = { key:'', files:null, busy:false }; });
+}
+
+function canShareHere(){
+  return !!(navigator.canShare && navigator.share);
+}
+
+async function doShare(list, text){
+  if (!canShareHere()){ toast('This browser cannot share'); return; }
+  const k = keyOf(list);
+  let files = (ready.key === k && ready.files) ? ready.files : null;
+  if (!files){
+    toast('Getting them ready');
+    try { files = await fetchFiles(list); } catch(e){ toast('Could not fetch the photos'); return; }
+  }
+  if (!files.length){ toast('Nothing to share'); return; }
+  const payload = { files: files };
+  if (text) payload.text = text;
+  if (!navigator.canShare(payload)){
+    if (text){ delete payload.text; }
+    if (!navigator.canShare(payload)){ toast('This browser will not share photos'); return; }
+  }
+  try { await navigator.share(payload); }
+  catch(e){ if (!e || e.name !== 'AbortError') toast('Sharing stopped'); }
+}
+
+// ---- hold a photo to start picking ---------------------------------------
+let holdT = null, holdAt = null;
+function cancelHold(){ if (holdT){ clearTimeout(holdT); holdT = null; } holdAt = null; }
+function wireHold(c){
+  c.addEventListener('pointerdown', e => {
+    holdAt = { x:e.clientX, y:e.clientY };
+    holdT = setTimeout(() => {
+      holdT = null;
+      const i = +c.dataset.i;
+      if (!selMode){ selMode = true; sel = []; }
+      if (navigator.vibrate) navigator.vibrate(12);
+      tapPick(i);
+      drawSel(); draw();
+    }, 400);
+  }, { passive:true });
+  c.addEventListener('pointermove', e => {
+    if (!holdAt) return;
+    if (Math.abs(e.clientX - holdAt.x) > 10 || Math.abs(e.clientY - holdAt.y) > 10) cancelHold();
+  }, { passive:true });
+  ['pointerup','pointercancel','pointerleave'].forEach(ev => c.addEventListener(ev, cancelHold, { passive:true }));
+}
+
+// ---- pull the page down to refresh ---------------------------------------
+let pullY = null;
+addEventListener('touchstart', e => {
+  pullY = (scrollY <= 0 && e.touches.length === 1) ? e.touches[0].clientY : null;
+}, { passive:true });
+addEventListener('touchmove', e => {
+  if (pullY === null) return;
+  const dy = e.touches[0].clientY - pullY;
+  const el = $('pull');
+  if (dy > 24 && scrollY <= 0){
+    el.classList.add('on');
+    el.textContent = dy > 78 ? 'Let go to refresh' : 'Pull to refresh';
+  } else el.classList.remove('on');
+}, { passive:true });
+addEventListener('touchend', async e => {
+  if (pullY === null) return;
+  const dy = (e.changedTouches[0] || {}).clientY - pullY;
+  const el = $('pull');
+  pullY = null;
+  if (dy > 78 && scrollY <= 0){
+    el.textContent = 'Refreshing';
+    $('bar').style.width = '40%';
+    await load();
+    $('bar').style.width = '100%';
+    setTimeout(() => { $('bar').style.width = '0'; }, 400);
+  }
+  el.classList.remove('on');
+}, { passive:true });
 
 start();
 </script>
