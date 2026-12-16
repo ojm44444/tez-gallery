@@ -231,6 +231,10 @@
     opacity:0;pointer-events:none;transition:opacity .2s;z-index:60}
   .toast.on{opacity:1}
   .catbar{display:flex;gap:16px;overflow-x:auto;padding:0 14px 10px;-webkit-overflow-scrolling:touch}
+  .viewbar{display:flex;gap:6px;padding:0 14px 12px}
+  .vb{border:0;border-radius:999px;padding:7px 13px;font:inherit;font-size:13.5px;font-weight:600;
+    background:var(--panel2);color:var(--dim);cursor:pointer}
+  .vb.on{background:var(--accent);color:#10231a}
 .catbar:empty{display:none}
 .cat{flex:0 0 auto;border:0;background:none;color:var(--dim);font:inherit;font-size:14px;padding:4px 2px;cursor:pointer}
 .cat.on{color:var(--ink);font-weight:650;box-shadow:inset 0 -2px 0 var(--accent)}
@@ -254,7 +258,9 @@
   }
   .fab svg{width:26px;height:26px}
   .fab:active{transform:scale(.94)}
-  body.selecting .fab,body.sheeting .fab{display:none}
+  body.selecting .fab,body.sheeting .fab,body.lbopen .fab{display:none}
+  body.lbopen,body.sheeting{overflow:hidden}
+  .lb{overscroll-behavior:none}
 
   /* one menu instead of a row of half-cut buttons */
   .menu{position:fixed;inset:0;z-index:58;display:none}
@@ -281,7 +287,7 @@
   .pull.on{opacity:1}
 
   @media(min-width:760px){
-    header,.catbar{max-width:1180px;margin-left:auto;margin-right:auto}
+    header,.catbar,.viewbar{max-width:1180px;margin-left:auto;margin-right:auto}
     #albums,.binnote{max-width:1180px;margin-left:auto;margin-right:auto}
     .banner .cover{aspect-ratio:auto;height:230px}
     body.tiny .album.shut .banner .cover{height:150px}
@@ -314,6 +320,10 @@
 </header>
 <div class="pull" id="pull">Pull to refresh</div>
 <div class="catbar" id="catbar"></div>
+<div class="viewbar">
+  <button class="vb" id="vbAll">All photos</button>
+  <button class="vb" id="vbAlb">By album</button>
+</div>
 
 <input id="upFile" type="file" accept="image/*,video/*" multiple style="display:none">
 <input id="upCam" type="file" accept="image/*,video/*" capture="environment" style="display:none">
@@ -451,6 +461,7 @@ const TABS = [
 ];
 
 let photos = [], sources = [], tab = 'new', source = 0, view = [], idx = 0;
+let flat = localStorage.getItem('tezByAlbum') !== '1';
 // Owen, 14 Dec, on sorting them: "categorise them maybe by press or something
 // else... I don't know." He did not want to invent the list, so here it is:
 // the four kinds of photo a gig actually produces. Nothing is forced into one.
@@ -659,6 +670,7 @@ function cellHtml(p, i){
 
 function draw(){
   drawCats();
+  drawView();
   const picked = pickedNow();
   // Say plainly, in the archive itself, that nothing has gone from Drive yet.
   const nb = $('binNote');
@@ -696,6 +708,14 @@ function draw(){
 
   view = [];
   let html = '';
+  if (flat){
+    const all = picked.slice().sort((x,y) =>
+      String(y.taken_at || '').localeCompare(String(x.taken_at || '')));
+    html = '<div class="grid">' + all.map(p => cellHtml(p, view.push(p) - 1)).join('') + '</div>';
+    $('albums').innerHTML = html;
+    wireCells();
+    return;
+  }
   for (const a of albumOrder()){
     const mine = picked.filter(p => p.source_id === a.id);
     if (!mine.length) continue;
@@ -722,13 +742,26 @@ function draw(){
   $('albums').querySelectorAll('.banner').forEach(b => b.onclick = () => {
     toggleShut(+b.dataset.a); draw();
   });
+  wireCells();
+  const ca = $('collapseAll');
+  if (ca) ca.querySelector('span:last-child').textContent = allShut() ? 'Open all' : 'Collapse all';
+}
+
+function wireCells(){
   $('albums').querySelectorAll('.cell').forEach(c => {
     c.onclick = () => { if (selMode) tapPick(+c.dataset.i); else open(+c.dataset.i); };
     wireHold(c);
   });
-  const ca = $('collapseAll');
-  if (ca) ca.querySelector('span:last-child').textContent = allShut() ? 'Open all' : 'Collapse all';
 }
+
+function drawView(){
+  $('vbAll').classList.toggle('on', flat);
+  $('vbAlb').classList.toggle('on', !flat);
+  const ca = $('collapseAll');
+  if (ca) ca.style.display = flat ? 'none' : '';
+}
+$('vbAll').onclick = () => { if (flat) return; flat = true;  localStorage.setItem('tezByAlbum','0'); drawView(); draw(); };
+$('vbAlb').onclick = () => { if (!flat) return; flat = false; localStorage.setItem('tezByAlbum','1'); drawView(); draw(); };
 
 function open(i){
   idx = i;
@@ -762,11 +795,20 @@ function open(i){
     if (await save(p, { category: want })) { toast(want ? want : 'Category cleared'); open(idx); }
   });
   $('lb').classList.add('on');
+  document.body.classList.add('lbopen');
 }
 
 function close(){
   $('lb').classList.remove('on');
+  document.body.classList.remove('lbopen');
   $('lbImg').src = ''; $('lbVid').src = ''; $('lbFrame').src = '';
+}
+// The photo the buttons act on. If the list was rebuilt under an open photo it
+// closes rather than dying on the first line, which is what made the buttons dead.
+function here(){
+  const p = view[idx];
+  if (!p){ close(); toast('That one moved, open it again'); return null; }
+  return p;
 }
 function step(d){ const n = idx + d; if (n >= 0 && n < view.length) open(n); }
 
@@ -788,7 +830,7 @@ async function save(p, patch){
 }
 
 $('aPost').onclick = async () => {
-  const p = view[idx];
+  const p = here(); if (!p) return;
   const posted = p.status === 'posted';
   if (await save(p, posted ? { status:'new', posted_at:null } : { status:'posted', posted_at:new Date().toISOString() })){
     toast(posted ? 'Back in the to-post pile' : 'Marked posted');
@@ -797,11 +839,11 @@ $('aPost').onclick = async () => {
   }
 };
 $('aFav').onclick = async () => {
-  const p = view[idx];
+  const p = here(); if (!p) return;
   if (await save(p, { favourite: !p.favourite })) { toast(p.favourite ? 'Favourited' : 'Unfavourited'); open(idx); }
 };
 $('aArch').onclick = async () => {
-  const p = view[idx];
+  const p = here(); if (!p) return;
   const arch = p.status === 'archived';
   if (await save(p, { status: arch ? 'new' : 'archived' })){
     toast(arch ? 'Back in the to-post pile' : 'Moved to not for feed');
@@ -810,7 +852,7 @@ $('aArch').onclick = async () => {
   }
 };
 $('aDel').onclick = async () => {
-  const p = view[idx];
+  const p = here(); if (!p) return;
   if (binned(p)){
     if (await save(p, { status:'new' })){
       toast('Back in the to-post pile'); draw();
@@ -900,6 +942,16 @@ async function driveList(token, folderId){
   return (await r.json()).files || [];
 }
 
+async function driveFolders(token, folderId){
+  const q = encodeURIComponent(
+    "'" + folderId + "' in parents and mimeType = 'application/vnd.google-apps.folder' and trashed=false");
+  const r = await fetch('https://www.googleapis.com/drive/v3/files?pageSize=1000&q=' + q
+    + '&fields=' + encodeURIComponent('files(id,name)'),
+    { headers: { Authorization: 'Bearer ' + token } });
+  if (!r.ok) throw new Error('drive ' + r.status);
+  return (await r.json()).files || [];
+}
+
 async function driveName(token, folderId){
   const r = await fetch('https://www.googleapis.com/drive/v3/files/' + folderId + '?fields=name',
     { headers: { Authorization: 'Bearer ' + token } });
@@ -947,21 +999,48 @@ async function pullFolder(token, folderId, fallbackName){
   return { name: src.name, n: files.length };
 }
 
+async function pullTree(token, folderId, fallbackName, depth){
+  depth = depth || 0;
+  let n = 0, albums = 0, first = null;
+  const r = await pullFolder(token, folderId, fallbackName);
+  if (r.n){ n += r.n; albums++; first = r.name; }
+  if (depth < 4){
+    const kids = await driveFolders(token, folderId);
+    for (const k of kids.slice(0, 40)){
+      const sub = await pullTree(token, k.id, k.name, depth + 1);
+      n += sub.n; albums += sub.albums;
+      if (!first && sub.n) first = sub.name;
+    }
+  }
+  return { n: n, albums: albums, name: first || r.name };
+}
+
+function folderTrouble(e){
+  const m = String(e && e.message || '').match(/drive (\d+)/);
+  const code = m ? m[1] : '';
+  if (code === '404') return 'That folder is not shared with ' + (ME.email || 'this account') + '. Ask for the link to be shared with it.';
+  if (code === '403') return 'Google would not let this account read that folder.';
+  if (code === '401') return 'The Google permission ran out. Try again and it will ask for it.';
+  return 'Could not read that folder' + (code ? ' (Google said ' + code + ')' : '');
+}
+
 async function finishPendingFolder(){
   let pend = null;
-  try { pend = JSON.parse(sessionStorage.getItem('tezAddFolder') || 'null'); } catch(e){}
+  try { pend = JSON.parse(localStorage.getItem('tezAddFolder') || 'null'); } catch(e){}
   if (!pend) return;
-  sessionStorage.removeItem('tezAddFolder');
+  localStorage.removeItem('tezAddFolder');
   const { data:{ session } } = await sb.auth.getSession();
   const token = session && session.provider_token;
   if (!token){ toast('Could not get Drive access'); return; }
   toast('Reading the folder...');
   try {
-    const r = await pullFolder(token, pend.id, pend.name);
+    const r = await pullTree(token, pend.id, pend.name);
     await load();
-    toast(r.n ? r.name + ': ' + r.n + ' photos' : 'No photos in that folder');
+    toast(r.n ? r.name + ': ' + r.n + ' photos'
+          + (r.albums > 1 ? ' in ' + r.albums + ' albums' : '')
+          : 'No photos in that folder');
   } catch(e){
-    toast('Could not read that folder');
+    toast(folderTrouble(e));
   }
 }
 
@@ -985,13 +1064,19 @@ $('addGo').onclick = async () => {
   if (token){
     toast('Reading the folder...');
     try {
-      const r = await pullFolder(token, id, 'New album');
+      const r = await pullTree(token, id, 'New album');
       await load();
-      toast(r.n ? r.name + ': ' + r.n + ' photos' : 'No photos in that folder');
+      toast(r.n ? r.name + ': ' + r.n + ' photos'
+            + (r.albums > 1 ? ' in ' + r.albums + ' albums' : '')
+            : 'No photos in that folder');
       return;
-    } catch(e){ /* fall through to asking Google for Drive access */ }
+    } catch(e){
+      // only a permission problem is worth sending him round Google again
+      const m = String(e && e.message || '').match(/drive (\d+)/);
+      if (m && m[1] !== '401' && m[1] !== '403'){ toast(folderTrouble(e)); return; }
+    }
   }
-  sessionStorage.setItem('tezAddFolder', JSON.stringify({ id: id, name: 'New album' }));
+  localStorage.setItem('tezAddFolder', JSON.stringify({ id: id, name: 'New album' }));
   await sb.auth.signInWithOAuth({
     provider: 'google',
     options: {
@@ -1301,7 +1386,8 @@ document.addEventListener('keydown', e => {
 });
 let sx = null;
 $('lb').addEventListener('touchstart', e => {
-  sx = (zm.s > 1.02 || e.touches.length > 1) ? null : e.touches[0].clientX;
+  const onPic = e.target.closest && e.target.closest('.pic');
+  sx = (!onPic || zm.s > 1.02 || e.touches.length > 1) ? null : e.touches[0].clientX;
 }, {passive:true});
 $('lb').addEventListener('touchend', e => {
   if (sx === null || zm.s > 1.02) return;
@@ -1493,11 +1579,14 @@ function wireHold(c){
 
 // ---- pull the page down to refresh ---------------------------------------
 let pullY = null;
+const overlayUp = () => document.body.classList.contains('lbopen')
+  || document.body.classList.contains('sheeting')
+  || $('menu').classList.contains('on');
 addEventListener('touchstart', e => {
-  pullY = (scrollY <= 0 && e.touches.length === 1) ? e.touches[0].clientY : null;
+  pullY = (!overlayUp() && scrollY <= 0 && e.touches.length === 1) ? e.touches[0].clientY : null;
 }, { passive:true });
 addEventListener('touchmove', e => {
-  if (pullY === null) return;
+  if (pullY === null || overlayUp()) return;
   const dy = e.touches[0].clientY - pullY;
   const el = $('pull');
   if (dy > 24 && scrollY <= 0){
@@ -1506,7 +1595,7 @@ addEventListener('touchmove', e => {
   } else el.classList.remove('on');
 }, { passive:true });
 addEventListener('touchend', async e => {
-  if (pullY === null) return;
+  if (pullY === null || overlayUp()){ pullY = null; $('pull').classList.remove('on'); return; }
   const dy = (e.changedTouches[0] || {}).clientY - pullY;
   const el = $('pull');
   pullY = null;
