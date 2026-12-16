@@ -325,8 +325,8 @@
   <button class="vb" id="vbAlb">By album</button>
 </div>
 
-<input id="upFile" type="file" accept="image/*,video/*" multiple style="display:none">
-<input id="upCam" type="file" accept="image/*,video/*" capture="environment" style="display:none">
+<input id="upFile" type="file" accept="image/*" multiple style="display:none">
+<input id="upCam" type="file" accept="image/*" capture="environment" style="display:none">
 
 <button class="fab" id="fabCam" aria-label="Add a photo from this phone">
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
@@ -931,7 +931,7 @@ function folderIdFrom(link){
 
 async function driveList(token, folderId){
   const q = encodeURIComponent(
-    "'" + folderId + "' in parents and (mimeType contains 'image/' or mimeType contains 'video/') and trashed=false");
+    "'" + folderId + "' in parents and mimeType contains 'image/' and trashed=false");
   const f = encodeURIComponent(
     'files(id,name,mimeType,createdTime,imageMediaMetadata/time,imageMediaMetadata/width,' +
     'imageMediaMetadata/height,videoMediaMetadata/width,videoMediaMetadata/height)');
@@ -1318,7 +1318,9 @@ async function uploadOne(file){
   if (!album) throw new Error('no album');
   const stamp = Date.now() + '-' + Math.random().toString(36).slice(2, 7);
   const safe = file.name.replace(/[^A-Za-z0-9._-]/g, '_').slice(-60) || 'shot';
-  const isVid = (file.type || '').indexOf('video/') === 0;
+  // Owen, 16 Dec 2026: "Not vids bro just pics in the tool. Vids dubbed separately."
+  if ((file.type || '').indexOf('video/') === 0){ toast('Clips do not go in here'); return false; }
+  const isVid = false;
   const path = 'phone/' + stamp + '-' + safe;
 
   const up = await sb.storage.from('gallery').upload(path, file,
