@@ -1184,7 +1184,9 @@ async function goneForGood(list){
   if (!list.length){ toast('The archive is empty'); return; }
   if (!confirm(list.length + (list.length === 1 ? ' photo goes' : ' photos go')
       + ' for good from this tool. The files in your Drive stay. Carry on?')) return;
-  const paths = list.map(p => p.file_path).filter(Boolean);
+  // Both copies go, not just the big one: every photo but a handful has its own
+  // small grid picture, and deleting only file_path left 190 orphans behind.
+  const paths = [...new Set(list.flatMap(p => [p.file_path, p.thumb_path]).filter(Boolean))];
   for (let i = 0; i < paths.length; i += 100){
     const { error } = await sb.storage.from('gallery').remove(paths.slice(i, i + 100));
     if (error){ toast('Could not delete our copies'); return; }
