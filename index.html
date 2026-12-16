@@ -1214,7 +1214,10 @@ function keepOneOfEach(){
     }
     if (g.length > 1) groups.push(g);
   }
-  const score = p => (p.favourite ? 0 : 1) + (p.status === 'posted' ? 0 : 2) + (p.file_path ? 0 : 4);
+  // The weights used to run the other way (favourite 1, our copy 4), so a starred
+  // photo lost to an unstarred one whenever we held a copy of the unstarred one.
+  // A star is his own mark on a photo, so it outranks everything.
+  const score = p => (p.favourite ? 0 : 4) + (p.status === 'posted' ? 0 : 2) + (p.file_path ? 0 : 1);
   const losers = [];
   for (const g of groups){
     g.sort((a,b) => score(a) - score(b) || String(a.taken_at||'').localeCompare(String(b.taken_at||'')));
