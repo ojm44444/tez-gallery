@@ -1318,6 +1318,16 @@ addEventListener('scroll', () => {
 let ready = { key:'', files:null, busy:false };
 const keyOf = list => list.map(p => p.id).join(',');
 
+const MIME = { jpg:'image/jpeg', jpeg:'image/jpeg', png:'image/png', heic:'image/heic',
+               heif:'image/heif', webp:'image/webp', gif:'image/gif',
+               mp4:'video/mp4', mov:'video/quicktime', m4v:'video/mp4' };
+function typeOf(name, had){
+  const ext = (name.split('.').pop() || '').toLowerCase();
+  if (MIME[ext]) return MIME[ext];
+  if (had && had !== 'application/octet-stream' && had !== 'binary/octet-stream') return had;
+  return 'image/jpeg';
+}
+
 async function fetchFiles(list){
   const out = [];
   for (const p of list){
@@ -1327,8 +1337,10 @@ async function fetchFiles(list){
     if (!r.ok) continue;
     const b = await r.blob();
     let name = (p.title || ('tez-' + p.id)).replace(/[^A-Za-z0-9._-]/g, '_');
-    if (!/\.[A-Za-z0-9]{2,4}$/.test(name)) name += (b.type.indexOf('video') === 0 ? '.mp4' : '.jpg');
-    out.push(new File([b], name, { type: b.type || 'image/jpeg' }));
+    if (!/\.[A-Za-z0-9]{2,4}$/.test(name)) name += (p.kind === 'video' ? '.mp4' : '.jpg');
+    // Storage hands these over as application/octet-stream, and Instagram will
+    // not take a photo it cannot name. Work the type out from the file itself.
+    out.push(new File([b], name, { type: typeOf(name, b.type) }));
   }
   return out;
 }
