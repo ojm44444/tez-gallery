@@ -122,6 +122,14 @@
   @media(min-width:620px){.grid{grid-template-columns:repeat(3,1fr)}}
   @media(min-width:900px){.grid{grid-template-columns:repeat(4,1fr)}}
   @media(min-width:1200px){.grid{grid-template-columns:repeat(5,1fr)}}
+  body.tiny .grid{grid-template-columns:repeat(5,1fr);gap:2px}
+  @media(min-width:620px){body.tiny .grid{grid-template-columns:repeat(6,1fr)}}
+  @media(min-width:900px){body.tiny .grid{grid-template-columns:repeat(8,1fr)}}
+  @media(min-width:1200px){body.tiny .grid{grid-template-columns:repeat(10,1fr)}}
+  body.tiny .album.shut .banner .cover{aspect-ratio:auto;height:116px}
+  body.tiny .banner .bname .t{font-size:17px}
+  body.tiny .marks,body.tiny .own{display:none}
+  body.tiny .num{width:20px;height:20px;font-size:11px}
   .cell{position:relative;aspect-ratio:1;background:var(--panel);overflow:hidden;cursor:pointer;border-radius:4px}
   .cell img{width:100%;height:100%;object-fit:cover;display:block;opacity:0;transition:opacity .25s}
   .cell img.on{opacity:1}
@@ -232,6 +240,9 @@
 .lbcat{border:1px solid var(--line);background:none;color:var(--dim);font:inherit;font-size:13px;padding:5px 11px;border-radius:999px;cursor:pointer}
 .lbcat.on{background:var(--accent);border-color:var(--accent);color:#10231a;font-weight:650}
 .binnote{margin:2px 14px 14px;font-size:14px;line-height:1.5;color:var(--dim)}
+.notebtn{display:block;margin:9px 0 0;padding:9px 14px;border:0;border-radius:11px;background:var(--accent);color:#10231a;font:inherit;font-weight:700;font-size:14px;cursor:pointer}
+.notebtn.bad{background:#2a1a1b;color:#ff9b93;box-shadow:inset 0 0 0 1px #4a2a2c}
+.notesub{display:block;margin-top:8px;font-size:13px;color:#6f757f}
 
   /* The camera, always within thumb reach. Owen's brief: "upload from the phone
      camera on the night". */
@@ -273,6 +284,7 @@
     header,.catbar{max-width:1180px;margin-left:auto;margin-right:auto}
     #albums,.binnote{max-width:1180px;margin-left:auto;margin-right:auto}
     .banner .cover{aspect-ratio:auto;height:230px}
+    body.tiny .album.shut .banner .cover{height:150px}
     .album:not(.shut) .banner .cover{height:38px}
     .acts,.lb .meta,.lbcats{max-width:760px;margin-left:auto;margin-right:auto}
     .lines,.sheethead,.sheetsub{max-width:760px;margin-left:auto;margin-right:auto;width:100%}
@@ -294,7 +306,7 @@
   <div class="titlerow">
     <h1>TEZ Photos</h1>
     <div class="hbtns">
-      <button class="hbtn" id="selStart">Select</button>
+      <button class="hbtn ico" id="sizeBtn" aria-label="Photo size"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><rect x="3" y="3" width="7.5" height="7.5" rx="1.4"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.4"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.4"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.4"/></svg></button><button class="hbtn" id="selStart">Select</button>
       <button class="hbtn ico" id="moreBtn" aria-label="More">&#8943;</button>
     </div>
   </div>
@@ -373,6 +385,7 @@
   <button class="selbtn" id="selFav">Favourite</button>
   <button class="selbtn" id="selArch">Not for feed</button>
   <button class="selbtn" id="selDel">Delete</button>
+  <button class="selbtn" id="selGone">Gone for good</button>
   <button class="selbtn" id="selAll">All in album</button>
   <button class="selbtn" id="selDone">Done</button>
 </div>
@@ -434,7 +447,7 @@ const TABS = [
   { id:'arch',   label:'Not for feed', match: p => p.status === 'archived' },
   { id:'dupe',   label:'Doubles',     match: p => twins.has(p.id) && !binned(p) },
   { id:'all',    label:'Everything', match: p => !binned(p) },
-  { id:'bin',    label:'Deleted',    match: binned }
+  { id:'bin',    label:'Archive',    match: binned }
 ];
 
 let photos = [], sources = [], tab = 'new', source = 0, view = [], idx = 0;
@@ -647,15 +660,24 @@ function cellHtml(p, i){
 function draw(){
   drawCats();
   const picked = pickedNow();
-  // Say plainly, in the bin itself, that nothing has gone from Drive yet.
+  // Say plainly, in the archive itself, that nothing has gone from Drive yet.
   const nb = $('binNote');
   if (nb){
-    nb.style.display = tab === 'bin' ? '' : 'none';
-    nb.innerHTML = tab === 'bin'
-      ? 'These are out of the way, and every one is still in your Drive. '
-        + 'Tap a photo and use Original to open it in Drive if you want it gone for good, '
-        + 'or Delete in here to put it back.'
-      : '';
+    nb.style.display = (tab === 'bin' || tab === 'dupe') ? '' : 'none';
+    nb.innerHTML = '';
+    if (tab === 'bin'){
+      nb.innerHTML = 'Out of the way. Every one is still in your Drive. Put one back with Delete.'
+        + '<button class="notebtn bad" id="binEmpty">Delete the archive for good</button>'
+        + '<span class="notesub">Takes them out of this tool and deletes our copy. '
+        + 'Your Drive file stays, and only you can delete that, in Drive.</span>';
+      $('binEmpty').onclick = () => goneForGood(photos.filter(binned));
+    } else if (tab === 'dupe'){
+      nb.innerHTML = 'The same shot, found more than once across your folders.'
+        + '<button class="notebtn" id="dupeKeep">Keep one of each</button>'
+        + '<span class="notesub">The rest move to Not for feed. A favourite or an already '
+        + 'posted one is kept first. Nothing leaves your Drive.</span>';
+      $('dupeKeep').onclick = keepOneOfEach;
+    }
   }
 
   if (!photos.length){
@@ -678,7 +700,7 @@ function draw(){
     const mine = picked.filter(p => p.source_id === a.id);
     if (!mine.length) continue;
     const shut = isShut(a.id);
-    const left = photos.filter(p => p.source_id === a.id && p.status === 'new').length;
+    const left = tab === 'bin' ? 0 : photos.filter(p => p.source_id === a.id && p.status === 'new').length;
     // the album's own first picture, so a shut album still shows what it is
     const cover = thumb(mine[0]);
     const cells = shut ? '' : mine.map(p => cellHtml(p, view.push(p) - 1)).join('');
@@ -994,6 +1016,9 @@ function drawSel(){
     ? sel.length + (sel.length === 1 ? ' photo' : ' photos')
     : 'Tap the ones you want';
   $('selShare').style.display = canShareHere() ? '' : 'none';
+  $('selGone').style.display = tab === 'bin' ? '' : 'none';
+  $('selDel').textContent = tab === 'bin' ? 'Put back' : 'Delete';
+  $('selPost').style.display = tab === 'bin' ? 'none' : '';
   document.body.style.paddingBottom = selMode ? '76px' : '';
   // get the real files in hand while he is still choosing, so Share is instant
   if (selMode && sel.length) prepShare(picks());
@@ -1014,6 +1039,7 @@ $('selStart').onclick = () => {
 };
 $('selDone').onclick = () => { selMode = false; sel = []; draw(); drawSel(); };
 
+$('selGone').onclick = () => goneForGood(picks());
 $('selAll').onclick = () => {
   // everything on screen right now, album by album, in the order it is shown
   const all = view.map(p => p.id);
@@ -1034,6 +1060,16 @@ async function bulk(patch, word){
   sel = []; drawTabs(); draw(); drawSel();
 }
 
+// "maybe a thing we can change the view so it's, rather than big tiles, it's like
+// little squares as well" (Owen, 16 Dec). Remembered, so he sets it once.
+if (localStorage.getItem('tezTiny') === '1') document.body.classList.add('tiny');
+$('sizeBtn').onclick = () => {
+  const on = document.body.classList.toggle('tiny');
+  localStorage.setItem('tezTiny', on ? '1' : '0');
+  $('sizeBtn').classList.toggle('on', on);
+};
+$('sizeBtn').classList.toggle('on', document.body.classList.contains('tiny'));
+
 $('getApp').onclick = async () => {
   if (installPrompt){ installPrompt.prompt(); await installPrompt.userChoice; installPrompt = null; $('getApp').style.display = 'none'; return; }
   toast('Share button, then Add to Home Screen');
@@ -1052,6 +1088,59 @@ $('selArch').onclick   = () => bulk({ status:'archived' }, 'moved to not for fee
 $('selDel').onclick    = () => tab === 'bin'
   ? bulk({ status:'new' }, 'back in the to-post pile')
   : bulk({ status:'deleted' }, 'in the bin, nothing changed in your Drive');
+
+// Owen, 16 Dec 2026: "they go into a little section where then I can show them all
+// in Finder and delete them if I want to... you put them in what's called the archive,
+// and then I can choose to delete them from the archive." A web page cannot open Finder
+// and this tool has no right to delete anything in his Drive, so "for good" means: gone
+// from this tool, and our own copy deleted. The Drive original stays, and the page says so.
+async function goneForGood(list){
+  list = list.filter(binned);
+  if (!list.length){ toast('The archive is empty'); return; }
+  if (!confirm(list.length + (list.length === 1 ? ' photo goes' : ' photos go')
+      + ' for good from this tool. The files in your Drive stay. Carry on?')) return;
+  const paths = list.map(p => p.file_path).filter(Boolean);
+  for (let i = 0; i < paths.length; i += 100){
+    const { error } = await sb.storage.from('gallery').remove(paths.slice(i, i + 100));
+    if (error){ toast('Could not delete our copies'); return; }
+  }
+  const ids = list.map(p => p.id);
+  for (let i = 0; i < ids.length; i += 200){
+    const { error } = await sb.from('gallery_photos').delete().in('id', ids.slice(i, i + 200));
+    if (error){ toast('Did not delete'); return; }
+  }
+  sel = []; selMode = false;
+  toast(ids.length + (ids.length === 1 ? ' photo gone' : ' photos gone'));
+  await load();
+}
+
+// "we just add them all, no duplicates of stuff". Group every photo that is the same
+// shot, keep one, archive the others. Kept first: a favourite, then one already posted,
+// then the one we hold our own copy of, then the earliest taken.
+function keepOneOfEach(){
+  const h = photos.filter(p => p.hash && !binned(p) && p.status !== 'archived');
+  const seen = new Set(), groups = [];
+  for (const p of h){
+    if (seen.has(p.id)) continue;
+    const g = [p]; seen.add(p.id);
+    for (const q of h){
+      if (seen.has(q.id)) continue;
+      if (hamming(p.hash, q.hash) <= 4){ g.push(q); seen.add(q.id); }
+    }
+    if (g.length > 1) groups.push(g);
+  }
+  const score = p => (p.favourite ? 0 : 1) + (p.status === 'posted' ? 0 : 2) + (p.file_path ? 0 : 4);
+  const losers = [];
+  for (const g of groups){
+    g.sort((a,b) => score(a) - score(b) || String(a.taken_at||'').localeCompare(String(b.taken_at||'')));
+    losers.push(...g.slice(1));
+  }
+  if (!losers.length){ toast('No doubles to tidy'); return; }
+  if (!confirm('Keep ' + groups.length + ' and move ' + losers.length
+      + ' to Not for feed? Nothing leaves your Drive.')) return;
+  sel = losers.map(p => p.id); selMode = true;
+  bulk({ status:'archived' }, 'moved to not for feed');
+}
 
 let chosenCopy = null;
 
