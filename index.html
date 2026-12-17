@@ -375,6 +375,7 @@
     <iframe id="lbFrame" style="display:none" allow="autoplay" allowfullscreen></iframe>
   </div>
   <div class="meta"><span class="name" id="lbName"></span><span id="lbDate"></span></div>
+  <div class="tagger" id="lbCredit"></div>
   <div class="tagger" id="lbWho"></div>
   <div class="lbcats" id="lbCats"></div>
   <div class="acts">
@@ -396,12 +397,22 @@
   <div class="lines" id="copyLines"></div>
 </div>
 
+<div class="sheet" id="creditSheet">
+  <div class="sheethead">
+    <b>Who took these?</b>
+    <button class="addx" id="creditClose" aria-label="Close">&times;</button>
+  </div>
+  <div class="sheetsub" id="creditSub"></div>
+  <div class="lines" id="creditLines"></div>
+</div>
+
 <div class="selbar" id="selBar">
   <span class="selcount" id="selCount"></span>
   <button class="selbtn out" id="selShare">Share</button>
   <button class="selbtn go" id="selPost">Make a post</button>
   <button class="selbtn" id="selPosted">Posted</button>
   <button class="selbtn" id="selFav">Favourite</button>
+  <button class="selbtn" id="selCredit">Credit</button>
   <button class="selbtn" id="selArch">Not for feed</button>
   <button class="selbtn" id="selDel">Delete</button>
   <button class="selbtn" id="selGone">Gone for good</button>
@@ -797,6 +808,8 @@ function open(i){
   $('lbFrame').src = (vid && !own && p.drive_id) ? 'https://drive.google.com/file/d/' + p.drive_id + '/preview' : '';
   $('lbName').textContent = p.title || 'Untitled';
   const alb = (sources.find(s => s.id === p.source_id) || {}).name || '';
+  // Owen, 17 Dec 2026: "so we know like who the credits are across every photo".
+  $('lbCredit').textContent = p.credit ? 'Photo by ' + p.credit : '';
   const dt = p.taken_at ? new Date(p.taken_at).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}) : '';
   $('lbDate').textContent = [alb, dt].filter(Boolean).join('  ·  ');
   $('aPost').classList.toggle('on', p.status === 'posted');
@@ -1201,6 +1214,47 @@ $('aShare').onclick = () => { const p = view[idx]; if (p) doShare([p], ''); };
 $('selPosted').onclick = () => bulk({ status:'posted', posted_at:new Date().toISOString() }, 'marked posted');
 $('selFav').onclick    = () => bulk({ favourite:true }, 'favourited');
 $('selArch').onclick   = () => bulk({ status:'archived' }, 'moved to not for feed');
+
+// ---- who took it ---------------------------------------------------------
+// Owen, 17 Dec 2026: "to bulk edit, so we know like who the credits are across every
+// photo, that would be cool." Every name already in use is offered as a line, so the
+// same person never gets typed two different ways.
+function knownCredits(){
+  const seen = new Set();
+  for (const p of photos) if (p.credit) seen.add(p.credit);
+  for (const s of sources) if (s.credit) seen.add(s.credit);
+  return [...seen].sort((a,b) => a.localeCompare(b));
+}
+function shutCredit(){ $('creditSheet').classList.remove('on'); document.body.classList.remove('sheeting'); }
+$('creditClose').onclick = shutCredit;
+$('selCredit').onclick = () => {
+  const chosen = picks();
+  if (!chosen.length){ toast('Tap a few photos first'); return; }
+  const now = [...new Set(chosen.map(p => p.credit).filter(Boolean))];
+  $('creditSub').textContent = chosen.length + (chosen.length === 1 ? ' photo' : ' photos')
+    + (now.length === 1 ? ', down to ' + now[0] : now.length > 1 ? ', ' + now.length + ' different names on them' : ', nobody set yet');
+  const box = $('creditLines'); box.innerHTML = '';
+  const line = (label, desc, go) => {
+    const b = document.createElement('button');
+    b.className = 'line';
+    b.innerHTML = '<b></b>' + (desc ? '<span class="desc"></span>' : '');
+    b.querySelector('b').textContent = label;
+    if (desc) b.querySelector('.desc').textContent = desc;
+    b.onclick = go; box.appendChild(b);
+  };
+  for (const name of knownCredits()) line(name, '', () => setCredit(name));
+  line('Someone else', 'Type a name', () => {
+    const name = (prompt('Who took these?') || '').trim();
+    if (name) setCredit(name);
+  });
+  line('Nobody', 'Take the credit off these', () => setCredit(null));
+  $('creditSheet').classList.add('on'); document.body.classList.add('sheeting');
+};
+async function setCredit(name){
+  shutCredit();
+  await bulk({ credit: name }, name ? 'credited to ' + name : 'credit taken off');
+  if (idx != null && $('lb').classList.contains('on')) open(idx);
+}
 $('selDel').onclick    = () => tab === 'bin'
   ? bulk({ status:'new' }, 'back in the to-post pile')
   : bulk({ status:'deleted' }, 'in the bin, nothing changed in your Drive');
