@@ -605,9 +605,17 @@ async function start(){
 }
 
 async function load(){
-  const { data: ph } = await sb.from('gallery_photos').select('*')
-    .order('taken_at', { ascending:false, nullsFirst:false }).order('id', { ascending:false }).limit(5000);
-  photos = ph || [];
+  // The server hands back at most 1000 rows a go, so ask page by page until a
+  // page comes back short. Without this the grid silently stopped at 1000.
+  photos = [];
+  for (let from = 0; from < 20000; from += 1000){
+    const { data: ph, error } = await sb.from('gallery_photos').select('*')
+      .order('taken_at', { ascending:false, nullsFirst:false }).order('id', { ascending:false })
+      .range(from, from + 999);
+    if (error) { toast('Could not load them all: ' + error.message); break; }
+    photos = photos.concat(ph || []);
+    if (!ph || ph.length < 1000) break;
+  }
   // Sign before drawing, or the first paint shows empty tiles for everything
   // we hold ourselves.
   await signAll();
