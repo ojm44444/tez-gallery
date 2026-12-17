@@ -553,7 +553,14 @@ function showGate(title, text, btn, out){
 
 $('gateBtn').onclick = () => sb.auth.signInWithOAuth({
   provider: 'google',
-  options: { redirectTo: location.origin + location.pathname }
+  // Ask for Drive at the front door. It used to ask for nothing, so every normal
+  // sign-in produced a session that could not read a folder at all, and "Add a
+  // folder" always fell through to a second trip round Google.
+  options: {
+    scopes: DRIVE_SCOPE,
+    redirectTo: location.origin + location.pathname,
+    queryParams: { access_type: 'offline' }
+  }
 });
 $('gateOut').onclick = async () => { await sb.auth.signOut(); location.reload(); };
 
@@ -570,6 +577,7 @@ async function start(){
       false, true);
     return;
   }
+  keepDriveToken(session);
   ME = { email: me[0].email || '', name: me[0].name || me[0].email || '' };
   $('gate').classList.remove('on');
   await load();
@@ -1024,14 +1032,28 @@ function folderTrouble(e){
   return 'Could not read that folder' + (code ? ' (Google said ' + code + ')' : '');
 }
 
+// Supabase keeps the Google permission only until the session next refreshes,
+// so we keep our own copy. Google expires it after about an hour anyway, and a
+// stale one comes back 401, which already sends him round Google again.
+function keepDriveToken(session){
+  const t = session && session.provider_token;
+  if (t) localStorage.setItem('tezDrive', t);
+}
+async function driveToken(){
+  const { data:{ session } } = await sb.auth.getSession();
+  keepDriveToken(session);
+  return (session && session.provider_token) || localStorage.getItem('tezDrive') || null;
+}
+
 async function finishPendingFolder(){
   let pend = null;
   try { pend = JSON.parse(localStorage.getItem('tezAddFolder') || 'null'); } catch(e){}
   if (!pend) return;
+  const token = await driveToken();
+  // Keep it until it is actually read. It used to be dropped here first, so a
+  // trip round Google that came back a moment too early lost the folder as well.
+  if (!token){ toast('Press Add a folder again and say yes to Google'); return; }
   localStorage.removeItem('tezAddFolder');
-  const { data:{ session } } = await sb.auth.getSession();
-  const token = session && session.provider_token;
-  if (!token){ toast('Could not get Drive access'); return; }
   toast('Reading the folder...');
   try {
     const r = await pullTree(token, pend.id, pend.name);
@@ -1059,8 +1081,7 @@ $('addGo').onclick = async () => {
   if (!id){ toast('That does not look like a folder link'); return; }
   $('addBox').classList.remove('on'); $('addLink').value = '';
 
-  const { data:{ session } } = await sb.auth.getSession();
-  const token = session && session.provider_token;
+  const token = await driveToken();
   if (token){
     toast('Reading the folder...');
     try {
@@ -1073,6 +1094,7 @@ $('addGo').onclick = async () => {
     } catch(e){
       // only a permission problem is worth sending him round Google again
       const m = String(e && e.message || '').match(/drive (\d+)/);
+      if (m && (m[1] === '401' || m[1] === '403')) localStorage.removeItem('tezDrive');
       if (m && m[1] !== '401' && m[1] !== '403'){ toast(folderTrouble(e)); return; }
     }
   }
