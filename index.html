@@ -190,15 +190,24 @@
   .empty b{display:block;color:var(--text);font-weight:600;margin-bottom:6px}
 
   /* lightbox */
-  .lb{position:fixed;inset:0;z-index:50;background:#000;display:none;flex-direction:column}
+  /* 100dvh, not inset:0, because on an iPhone the fixed full-height box is measured against
+     the page with the address bar hidden, so the bottom row of buttons sat underneath
+     Safari's own bar and could not be pressed. dvh shrinks and grows with that bar. */
+  .lb{position:fixed;left:0;top:0;right:0;bottom:0;height:100dvh;z-index:50;background:#000;display:none;flex-direction:column;overflow:hidden}
   .lb.on{display:flex}
-  .lb .pic{flex:1;min-height:0;display:grid;place-items:center;padding:env(safe-area-inset-top) 0 0}
-  .lb .pic img{max-width:100%;max-height:100%;object-fit:contain;
-    transform-origin:center center;touch-action:none;will-change:transform}
+  /* The picture used to be a grid box holding an img at max-height:100%. On a phone that
+     percentage has nothing to measure against, so the photo came out full size: it pushed the
+     name, the pills and the buttons off the screen and sat on top of them, and taps landed on
+     the photo instead of the button underneath. The box is now a fixed frame and the photo is
+     pinned inside it, so it can never be bigger than the space it is given. */
+  .lb .pic{flex:1 1 0;min-height:0;position:relative;overflow:hidden;margin-top:env(safe-area-inset-top)}
+  .lb .pic img{position:absolute;inset:0;width:100%;height:100%;max-width:none;max-height:none;
+    object-fit:contain;transform-origin:center center;touch-action:none;will-change:transform}
   .lb.zoomed .nav{display:none}
+  .lb .meta,.lb .tagger,.lb .lbcats{position:relative;z-index:3;flex:0 0 auto}
   .lb .meta{padding:10px var(--pad) 2px;font-size:13px;color:var(--dim);display:flex;justify-content:space-between;gap:12px}
   .lb .meta .name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .acts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:10px var(--pad) calc(env(safe-area-inset-bottom) + 14px)}
+  .acts{position:relative;z-index:3;flex:0 0 auto;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:10px var(--pad) calc(env(safe-area-inset-bottom) + 14px)}
   .act{
     background:var(--panel);border:1px solid var(--line);color:var(--text);
     font:inherit;font-size:13px;font-weight:550;padding:13px 4px;border-radius:10px;cursor:pointer;
